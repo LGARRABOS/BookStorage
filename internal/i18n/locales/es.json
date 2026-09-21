@@ -264,6 +264,7 @@
   "suggestions.explore.title_adult": "Explorar el catálogo +18",
   "suggestions.explore.hint_sfw": "Filtra por género (3 máx.) y tipo, y luego inicia el descubrimiento",
   "suggestions.explore.hint_adult": "Filtra por género (3 máx.), tipo y etiquetas +18, y luego inicia el descubrimiento",
+  "suggestions.explore.genres": "Géneros",
   "catalog.explore.title": "Explorar por género",
   "catalog.explore.hint": "Filtra por género y tipo si quieres, luego busca (todos los géneros sin selección)",
   "catalog.explore.discover": "Descubrir",

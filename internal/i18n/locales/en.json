@@ -273,6 +273,7 @@
   "suggestions.explore.title_adult": "Explore the 18+ catalog",
   "suggestions.explore.hint_sfw": "Filter by genre (3 max) and type, then start discovering",
   "suggestions.explore.hint_adult": "Filter by genre (3 max), type and 18+ tags, then start discovering",
+  "suggestions.explore.genres": "Genres",
   "catalog.explore.title": "Browse by genre",
   "catalog.explore.hint": "Optionally filter by genre and type, then search (all genres if none selected)",
   "catalog.explore.discover": "Discover",

@@ -20,7 +20,7 @@
     {{ template "recommendations_css" }}
     </style>
 </head>
-<body class="{{ if .IsMobileView }}mobile-app-body{{ end }}">
+<body class="sugg-page{{ if .IsMobileView }} mobile-app-body{{ end }}">
     {{ if .IsMobileView }}
     {{ template "mobile_topbar" . }}
     {{ else }}
@@ -37,20 +37,21 @@
     {{ end }}
 
     <main class="page-body{{ if .IsMobileView }} mobile-page{{ end }}">
-        <div class="container">
-            <header class="sugg-header">
-                <h1>✨ {{ t .T "suggestions.title" }}</h1>
-                <p>{{ t .T "suggestions.intro" }}</p>
-            </header>
-
-            <div class="sugg-tabs" role="tablist" aria-label="{{ t .T "suggestions.audience.label" }}">
+        <div class="container sugg-layout">
+            <header class="sugg-hero">
+                <div>
+                    <h1>{{ t .T "suggestions.title" }}</h1>
+                    <p>{{ t .T "suggestions.intro" }}</p>
+                </div>
+                <div class="sugg-tabs" role="tablist" aria-label="{{ t .T "suggestions.audience.label" }}">
                 <button type="button" class="sugg-tab is-active" id="sugg-tab-sfw" role="tab" aria-selected="true" aria-controls="sugg-panel-sfw" data-sugg-tab="sfw">
                     {{ t .T "suggestions.audience.sfw" }}
                 </button>
                 <button type="button" class="sugg-tab sugg-tab--adult" id="sugg-tab-adult" role="tab" aria-selected="false" aria-controls="sugg-panel-adult" data-sugg-tab="adult">
                     {{ t .T "suggestions.audience.adult" }}<span class="sugg-tab-badge">18+</span>
                 </button>
-            </div>
+                </div>
+            </header>
 
             {{ range .SuggestionLanes }}
             <div class="sugg-panel sugg-panel--{{ . }}" id="sugg-panel-{{ . }}" role="tabpanel" aria-labelledby="sugg-tab-{{ . }}" data-sugg-panel="{{ . }}"{{ if eq . "adult" }} hidden{{ end }}>
@@ -62,52 +63,61 @@
                 {{ template "recommendations_section_sfw" $ }}
                 {{ end }}
 
-                <section class="catalog-explore-section" aria-label="{{ if eq . "adult" }}{{ t $.T "suggestions.explore.title_adult" }}{{ else }}{{ t $.T "suggestions.explore.title_sfw" }}{{ end }}">
-                    <h2 class="catalog-explore-title">
-                        {{ if eq . "adult" }}🔍 {{ t $.T "suggestions.explore.title_adult" }}{{ else }}🔍 {{ t $.T "suggestions.explore.title_sfw" }}{{ end }}
-                    </h2>
-                    <p class="catalog-explore-hint">{{ if eq . "adult" }}{{ t $.T "suggestions.explore.hint_adult" }}{{ else }}{{ t $.T "suggestions.explore.hint_sfw" }}{{ end }}</p>
-
-                    <div class="catalog-genre-chips" id="sugg-genre-chips-{{ . }}">
-                        {{ $lane := . }}
-                        {{ range $.Genres }}
-                        <label class="catalog-genre-chip">
-                            <input type="checkbox" name="sugg-genre-{{ $lane }}" value="{{ . }}">
-                            {{ . }}
-                        </label>
-                        {{ end }}
+                <section class="catalog-explore-section sugg-explore" aria-label="{{ if eq . "adult" }}{{ t $.T "suggestions.explore.title_adult" }}{{ else }}{{ t $.T "suggestions.explore.title_sfw" }}{{ end }}">
+                    <div class="sugg-explore-head">
+                        <h2 class="catalog-explore-title">
+                            {{ if eq . "adult" }}{{ t $.T "suggestions.explore.title_adult" }}{{ else }}{{ t $.T "suggestions.explore.title_sfw" }}{{ end }}
+                        </h2>
+                        <p class="catalog-explore-hint">{{ if eq . "adult" }}{{ t $.T "suggestions.explore.hint_adult" }}{{ else }}{{ t $.T "suggestions.explore.hint_sfw" }}{{ end }}</p>
                     </div>
 
-                    <p class="catalog-explore-filter-label">{{ t $.T "catalog.explore.type_label" }}</p>
-                    <div class="catalog-type-chips" id="sugg-type-chips-{{ . }}">
-                        {{ $lane := . }}
-                        {{ range $.ReadingTypes }}
-                        <label class="catalog-genre-chip catalog-type-chip">
-                            <input type="checkbox" name="sugg-type-{{ $lane }}" value="{{ . }}">
-                            {{ . }}
-                        </label>
-                        {{ end }}
+                    <div class="sugg-filter-group">
+                        <p class="catalog-explore-filter-label">{{ t $.T "suggestions.explore.genres" }}</p>
+                        <div class="catalog-genre-chips" id="sugg-genre-chips-{{ . }}">
+                            {{ $lane := . }}
+                            {{ range $.Genres }}
+                            <label class="catalog-genre-chip">
+                                <input type="checkbox" name="sugg-genre-{{ $lane }}" value="{{ . }}">
+                                {{ . }}
+                            </label>
+                            {{ end }}
+                        </div>
+                    </div>
+
+                    <div class="sugg-filter-group">
+                        <p class="catalog-explore-filter-label">{{ t $.T "catalog.explore.type_label" }}</p>
+                        <div class="catalog-type-chips" id="sugg-type-chips-{{ . }}">
+                            {{ $lane := . }}
+                            {{ range $.ReadingTypes }}
+                            <label class="catalog-genre-chip catalog-type-chip">
+                                <input type="checkbox" name="sugg-type-{{ $lane }}" value="{{ . }}">
+                                {{ . }}
+                            </label>
+                            {{ end }}
+                        </div>
                     </div>
 
                     {{ if eq . "adult" }}
-                    <p class="catalog-explore-filter-label">{{ t $.T "catalog.explore.adult_orient_label" }}</p>
-                    <div class="catalog-adult-orient-chips">
-                        <label class="catalog-genre-chip catalog-adult-orient-chip">
-                            <input type="checkbox" name="sugg-orient-adult" value="heterosexual">
-                            {{ t $.T "catalog.explore.adult_orient.heterosexual" }}
-                        </label>
-                        <label class="catalog-genre-chip catalog-adult-orient-chip">
-                            <input type="checkbox" name="sugg-orient-adult" value="boys_love">
-                            {{ t $.T "catalog.explore.adult_orient.boys_love" }}
-                        </label>
-                        <label class="catalog-genre-chip catalog-adult-orient-chip">
-                            <input type="checkbox" name="sugg-orient-adult" value="yuri">
-                            {{ t $.T "catalog.explore.adult_orient.yuri" }}
-                        </label>
+                    <div class="sugg-filter-group">
+                        <p class="catalog-explore-filter-label">{{ t $.T "catalog.explore.adult_orient_label" }}</p>
+                        <div class="catalog-adult-orient-chips">
+                            <label class="catalog-genre-chip catalog-adult-orient-chip">
+                                <input type="checkbox" name="sugg-orient-adult" value="heterosexual">
+                                {{ t $.T "catalog.explore.adult_orient.heterosexual" }}
+                            </label>
+                            <label class="catalog-genre-chip catalog-adult-orient-chip">
+                                <input type="checkbox" name="sugg-orient-adult" value="boys_love">
+                                {{ t $.T "catalog.explore.adult_orient.boys_love" }}
+                            </label>
+                            <label class="catalog-genre-chip catalog-adult-orient-chip">
+                                <input type="checkbox" name="sugg-orient-adult" value="yuri">
+                                {{ t $.T "catalog.explore.adult_orient.yuri" }}
+                            </label>
+                        </div>
                     </div>
                     {{ end }}
 
-                    <div class="catalog-explore-toolbar">
+                    <div class="catalog-explore-toolbar sugg-explore-toolbar">
                         <select id="sugg-source-{{ . }}" aria-label="{{ t $.T "catalog.explore.source_label" }}">
                             <option value="anilist"{{ if eq $.CatalogSource "anilist" }} selected{{ end }}>{{ t $.T "catalog.explore.source_anilist" }}</option>
                             <option value="mangadex"{{ if eq $.CatalogSource "mangadex" }} selected{{ end }}>{{ t $.T "catalog.explore.source_mangadex" }}</option>

@@ -128,6 +128,11 @@
   margin-top: 1rem;
 }
 
+.catalog-browse-grid[hidden],
+.catalog-browse-pagination[hidden] {
+  display: none !important;
+}
+
 [data-theme="dark"] .catalog-explore-section {
   background: rgba(51, 65, 85, 0.6);
   border-color: rgba(100, 116, 139, 0.3);
