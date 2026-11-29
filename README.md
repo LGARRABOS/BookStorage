@@ -4,7 +4,7 @@
 
 _🇫🇷 [Version française](./README.fr.md)_
 
-![Go](https://img.shields.io/badge/Go-1.22+-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
@@ -28,7 +28,7 @@ BookStorage is a **self-hosted** web app to catalogue what you read and follow y
 
 ## Quick start
 
-**Requirements:** Go 1.22+, GCC (CGO for SQLite).
+**Requirements:** Go 1.25+, GCC (CGO for SQLite).
 
 ```bash
 git clone https://github.com/LGARRABOS/BookStorage.git
