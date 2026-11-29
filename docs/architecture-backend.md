@@ -22,13 +22,15 @@ Ne pas créer de cycles (ex. `catalog` ne doit pas importer `server`).
 
 ## Index agents
 
-Avant de chercher dans le code, lire :
+Le dossier `.cursor/` est ignoré par Git (voir `.gitignore`) : l’index n’est **pas versionné** et n’existe qu’en local, après génération avec `repomap build`.
 
-1. [`.cursor/index/MANIFEST.md`](../.cursor/index/MANIFEST.md)
-2. [`.cursor/index/SYMBOLS.md`](../.cursor/index/SYMBOLS.md)
-3. [`.cursor/index/ENDPOINTS.md`](../.cursor/index/ENDPOINTS.md)
+Si l’index a été généré, lire avant de chercher dans le code :
 
-Après ajout / renommage / déplacement de symboles ou routes : `repomap build`.
+1. `.cursor/index/MANIFEST.md`
+2. `.cursor/index/SYMBOLS.md`
+3. `.cursor/index/ENDPOINTS.md`
+
+Après ajout / renommage / déplacement de symboles ou routes, le régénérer avec `repomap build`. Sinon, se référer à la structure des packages ci-dessus et à [`openapi.yaml`](./openapi.yaml) pour les routes de l’API.
 
 ## Conventions de nommage (`internal/server`)
 
@@ -86,7 +88,7 @@ import_export_<module>*.go
 
 ```bash
 go test ./...
-repomap build
+repomap build   # optionnel : régénère l’index local .cursor/index/
 ```
 
 Comportement inchangé : déplacements mécaniques uniquement (pas de refactor logique dans le même commit si possible).
