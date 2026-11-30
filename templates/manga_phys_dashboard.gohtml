@@ -101,7 +101,7 @@
             </div>
             {{ else }}
             <div class="empty-state">
-                <div class="icon">📘</div>
+                {{ template "mascot" "dodo" }}
                 <p>{{ t .T "manga_phys.dashboard.empty" }}</p>
             </div>
             {{ end }}
@@ -134,7 +134,7 @@
             </div>
             {{ else }}
             <div class="empty-state">
-                <div class="icon">📘</div>
+                {{ template "mascot" "dodo" }}
                 <p>{{ t .T "manga_phys.dashboard.empty" }}</p>
                 <a href="/manga-phys/add_work" class="btn btn-primary">{{ t .T "manga_phys.dashboard.empty.cta" }}</a>
             </div>

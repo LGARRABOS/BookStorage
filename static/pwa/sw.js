@@ -1,5 +1,5 @@
-// build: 20261130-2
-const CACHE_NAME = 'bookstorage-v20';
+// build: 20261130-3
+const CACHE_NAME = 'bookstorage-v21';
 const STATIC_ASSETS = [
   '/static/css/base.css',
   '/static/css/brand.css',

@@ -54,7 +54,7 @@
             {{ template "mobile_bd_list" . }}
             {{ else }}
             <section class="mobile-panel mobile-empty-state">
-                <div class="mobile-empty-icon" aria-hidden="true" style="font-size:2.5rem;">📘</div>
+                {{ template "mascot" "dodo" }}
                 <h2>{{ t .T "bd.dashboard.empty" }}</h2>
                 <p>{{ t .T "bd.subtitle" }}</p>
                 <a href="/bd/catalog" class="btn btn-primary mobile-empty-cta">{{ t .T "bd.dashboard.empty.cta" }}</a>

@@ -18,7 +18,7 @@
         <div class="container error-wrap">
             <section class="error-card" data-error-code="401">
                 <div class="error-card-inner">
-                    <div class="error-icon-wrap" aria-hidden="true">🔐</div>
+                    {{ template "mascot" "stop" }}
                     <h1 class="error-code">401</h1>
                     <p class="error-sub">{{ t .T "error.401.desc" }}</p>
                     {{ if .RequestedPath }}

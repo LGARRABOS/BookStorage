@@ -8,16 +8,31 @@ Dossier central pour remplacer visuellement la marque sans modifier le code.
 |---------|--------|
 | `logos/logo.png` | Logo navbar (mascottes + livre + texte) |
 | `banners/banners.png` | Bannière accueil (landing) |
-| `mascots/femmal.png` | Avatar mascotte femme (icône carré) |
-| `mascots/male.png` | Avatar mascotte homme (icône carré) |
-| `mascots/hero-female.png` | Portrait grand format — accueil, CTA, dashboard vide |
-| `mascots/hero-male.png` | Portrait grand format — accueil, CTA, dashboard vide |
+| `mascots/hibou/hibou-*.svg` | **Mascotte actuelle** : le hibou bibliothécaire (voir ci-dessous) |
+| `mascots/hero-female.png`, `mascots/hero-male.png` | Ancien duo, mis de côté (plus affiché) en attendant sa nouvelle version |
+| `mascots/femmal.png`, `mascots/male.png` | Anciens avatars du duo, non utilisés |
 | `pwa/app-icon.png` | **Icône PWA** — source pour l'écran d'accueil téléphone |
 | `pwa/icon-192.png` | Généré depuis `app-icon.png` |
 | `pwa/icon-512.png` | Généré depuis `app-icon.png` |
 | `favicon/favicon.png` | Optionnel — favicon navigateur (sinon dérivé de `app-icon.png`) |
 
 Placez vos PNG **finis** (transparence, détourage, etc.) directement dans ces chemins. Aucun script ne retouche les mascottes ni l'icône source.
+
+## Mascotte hibou
+
+Une pose par situation, à insérer avec `{{ template "mascot" "<pose>" }}` (défini dans `templates/shared/brand.gohtml`, styles `.mascot` dans `static/css/brand.css`).
+
+| Pose | Où |
+|------|-----|
+| `accueil` | Page d'accueil publique |
+| `dodo` | Tableaux vides (Mangas, Anime, BD, Mangas physiques, bureau et mobile) |
+| `perdu` | Erreur 404, filtres sans résultat |
+| `stop` | Erreurs 401, 403, 405 |
+| `panne` | Erreur 500 |
+| `travaux` | Page de maintenance |
+| `content` | Aucun doublon trouvé |
+
+Les SVG sont générés par `node scripts/generate_owl_mascot.js static/brand/mascots/hibou` : modifiez le script plutôt que les fichiers.
 
 ## Fichiers générés (ne pas éditer à la main)
 

@@ -45,7 +45,7 @@ func TestBdDashboardTemplateRendersSeries(t *testing.T) {
 		filepath.Join("..", "..", "templates", "bd_dashboard.gohtml"),
 		filepath.Join("..", "..", "templates", "shared", "bd_nav.gohtml"),
 	}
-	stubs := `{{define "site_head_icons"}}{{end}}{{define "site_brand_dashboard"}}{{end}}{{define "nav_settings_dropdown"}}{{end}}{{define "app_topbar"}}{{end}}`
+	stubs := `{{define "site_head_icons"}}{{end}}{{define "site_brand_dashboard"}}{{end}}{{define "nav_settings_dropdown"}}{{end}}{{define "app_topbar"}}{{end}}{{define "mascot"}}{{end}}`
 	root := template.New("root").Funcs(fm)
 	if _, err := root.Parse(stubs); err != nil {
 		t.Fatal(err)

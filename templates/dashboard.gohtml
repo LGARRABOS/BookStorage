@@ -200,6 +200,7 @@
                 {{ end }}
             </div>
             <div class="empty-state empty-state--filtered" id="works-no-match" hidden>
+                {{ template "mascot" "perdu" }}
                 <h2>{{ t .T "dashboard.empty" }}</h2>
                 <p>{{ t .T "dashboard.no_match" }}</p>
                 <button type="button" class="btn btn-secondary" id="works-reset-filters">{{ t .T "dashboard.filter.reset" }}</button>

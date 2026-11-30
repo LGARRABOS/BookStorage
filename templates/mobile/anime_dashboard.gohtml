@@ -44,7 +44,7 @@
             {{ template "mobile_anime_list" . }}
             {{ else }}
             <section class="mobile-panel mobile-empty-state">
-                <div class="mobile-empty-icon" aria-hidden="true" style="font-size:2.5rem;">🎬</div>
+                {{ template "mascot" "dodo" }}
                 <h2>{{ t .T "anime.dashboard.empty" }}</h2>
                 <p>{{ t .T "anime.subtitle" }}</p>
                 <a href="/anime/catalog" class="btn btn-primary mobile-empty-cta">{{ t .T "anime.dashboard.empty.cta" }}</a>

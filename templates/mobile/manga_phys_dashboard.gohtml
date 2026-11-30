@@ -54,7 +54,7 @@
             {{ template "mobile_manga_phys_list" . }}
             {{ else }}
             <section class="mobile-panel mobile-empty-state">
-                <div class="mobile-empty-icon" aria-hidden="true" style="font-size:2.5rem;">📘</div>
+                {{ template "mascot" "dodo" }}
                 <h2>{{ t .T "manga_phys.dashboard.empty" }}</h2>
                 <p>{{ t .T "manga_phys.subtitle" }}</p>
                 <a href="/manga-phys/add_work" class="btn btn-primary mobile-empty-cta">{{ t .T "manga_phys.dashboard.empty.cta" }}</a>

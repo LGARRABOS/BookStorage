@@ -78,7 +78,7 @@
                 </div>
                 {{ else }}
                 <div class="empty-state">
-                    <div class="empty-state-icon">✅</div>
+                    {{ template "mascot" "content" }}
                     <h2>{{ t .T "duplicates.none_title" }}</h2>
                     <p>{{ t .T "duplicates.none_desc" }}</p>
                     <a href="/tools/manga" class="btn btn-secondary">{{ t .T "duplicates.back_tools" }}</a>

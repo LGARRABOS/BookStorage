@@ -31,16 +31,23 @@
 </div>
 {{ end }}
 
+{{/*
+  Mascotte : le hibou bibliothécaire (SVG dans static/brand/mascots/hibou/).
+  Usage : {{ template "mascot" "perdu" }}
+  Poses : accueil, content, dodo, panne, perdu, stop, travaux.
+  Les anciens portraits (hero-female.png, hero-male.png) sont conservés dans
+  static/brand/mascots/ pour la future version du duo.
+*/}}
+{{ define "mascot" }}<img src="/static/brand/mascots/hibou/hibou-{{ . }}.svg" alt="" class="mascot mascot--{{ . }}" width="160" height="160" decoding="async" aria-hidden="true">{{ end }}
+
 {{ define "brand_mascot_heroes" }}
 <div class="brand-mascot-heroes" aria-hidden="true">
-    <img src="/static/brand/mascots/hero-female.png" alt="" class="brand-mascot brand-mascot--female" width="248" height="252" loading="lazy" decoding="async">
-    <img src="/static/brand/mascots/hero-male.png" alt="" class="brand-mascot brand-mascot--male" width="248" height="252" loading="lazy" decoding="async">
+    <img src="/static/brand/mascots/hibou/hibou-accueil.svg" alt="" class="brand-mascot" width="220" height="220" loading="eager" decoding="async">
 </div>
 {{ end }}
 
 {{ define "brand_mascot_heroes_compact" }}
 <div class="brand-mascot-heroes brand-mascot-heroes--compact" aria-hidden="true">
-    <img src="/static/brand/mascots/hero-female.png" alt="" class="brand-mascot brand-mascot--female" width="160" height="162" loading="lazy" decoding="async">
-    <img src="/static/brand/mascots/hero-male.png" alt="" class="brand-mascot brand-mascot--male" width="160" height="162" loading="lazy" decoding="async">
+    <img src="/static/brand/mascots/hibou/hibou-dodo.svg" alt="" class="brand-mascot" width="160" height="170" loading="lazy" decoding="async">
 </div>
 {{ end }}
