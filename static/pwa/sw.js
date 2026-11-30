@@ -1,5 +1,5 @@
-// build: 20261130-3
-const CACHE_NAME = 'bookstorage-v21';
+// build: 20261130-4
+const CACHE_NAME = 'bookstorage-v22';
 const STATIC_ASSETS = [
   '/static/css/base.css',
   '/static/css/brand.css',
@@ -21,7 +21,6 @@ const STATIC_ASSETS = [
   '/static/brand/favicon/favicon-32.png',
   '/static/brand/favicon/favicon-16.png',
   '/static/brand/logos/logo.png',
-  '/static/brand/banners/banners.png',
 ];
 
 self.addEventListener('install', event => {

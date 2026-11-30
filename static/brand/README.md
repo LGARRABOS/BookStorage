@@ -6,12 +6,14 @@ Dossier central pour remplacer visuellement la marque sans modifier le code.
 
 | Fichier | Usage |
 |---------|--------|
-| `logos/logo.png` | Logo navbar (mascottes + livre + texte) |
-| `banners/banners.png` | Bannière accueil (landing) |
+| `logos/logo.png` | Logo navbar : le hibou et son livre + ruban « BOOKSTORAGE » (source vectorielle : `logos/logo.svg`) |
+| `banners/banners.png` | Ancienne bannière avec le duo, plus affichée ni mise en cache |
 | `mascots/hibou/hibou-*.svg` | **Mascotte actuelle** : le hibou bibliothécaire (voir ci-dessous) |
 | `mascots/hero-female.png`, `mascots/hero-male.png` | Ancien duo, mis de côté (plus affiché) en attendant sa nouvelle version |
 | `mascots/femmal.png`, `mascots/male.png` | Anciens avatars du duo, non utilisés |
-| `pwa/app-icon.png` | **Icône PWA** — source pour l'écran d'accueil téléphone |
+| `pwa/app-icon.png` | **Icône PWA** — hibou sur fond indigo clair (source : `pwa/app-icon.svg`) |
+| `favicon/favicon.svg` | Favicon vectoriel (tête du hibou), prioritaire dans les navigateurs récents |
+| `source/ancien-duo/` | Ancien logo et ancienne icône avec le duo, gardés pour la future version |
 | `pwa/icon-192.png` | Généré depuis `app-icon.png` |
 | `pwa/icon-512.png` | Généré depuis `app-icon.png` |
 | `favicon/favicon.png` | Optionnel — favicon navigateur (sinon dérivé de `app-icon.png`) |
