@@ -1260,3 +1260,57 @@ body.library-iso-body .library-iso-header-actions .btn-secondary:hover {
     transform: rotateY(-10deg) rotateX(3deg) scale(0.94);
   }
 }
+
+/* ---------- WebGL bookcase (library-scene.js) ---------- */
+
+.library-iso-stage.library-3d-host {
+  position: relative;
+  display: block;
+  padding: 0;
+  perspective: none;
+  height: clamp(520px, calc(100vh - 15rem), 920px);
+  min-height: 0;
+  cursor: grab;
+}
+
+.library-3d-host .library-3d-canvas {
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+
+.library-3d-host:active {
+  cursor: grabbing;
+}
+
+.library-3d-tooltip {
+  position: absolute;
+  z-index: 6;
+  max-width: 280px;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(165, 180, 252, 0.35);
+  background: rgba(15, 23, 42, 0.92);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.library-edit-stage-wrap .library-iso-stage.library-3d-host {
+  height: clamp(360px, calc(100vh - 16rem), 760px);
+}
+
+@media (max-width: 900px) {
+  .library-iso-stage.library-3d-host {
+    height: clamp(360px, 62vh, 620px);
+  }
+
+  .library-edit-stage-wrap .library-iso-stage.library-3d-host {
+    height: clamp(320px, 52vh, 520px);
+  }
+}

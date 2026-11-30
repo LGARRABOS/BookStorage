@@ -201,7 +201,53 @@
     saveViewTimer = setTimeout(saveView, 400);
   }
 
+  var scene3d = null;
+  var VIEW3D_KEY = "library-3d-view-" + furnitureId;
+
+  function init3d() {
+    return import("/static/js/library-scene.js?v=1")
+      .then(function (mod) {
+        scene3d = mod.createLibraryScene(stage, {
+          interactive: true,
+          onPick: function (shelfId, caseNum, label) {
+            openCase(shelfId, caseNum, label);
+          },
+          loadView: function () {
+            try {
+              return JSON.parse(localStorage.getItem(VIEW3D_KEY) || "null");
+            } catch (e) {
+              return null;
+            }
+          },
+          saveView: function (v) {
+            try {
+              if (v) localStorage.setItem(VIEW3D_KEY, JSON.stringify(v));
+              else localStorage.removeItem(VIEW3D_KEY);
+            } catch (e) {}
+          },
+        });
+        stage.classList.add("is-3d");
+      })
+      .catch(function (err) {
+        // No WebGL (or module failed): keep the flat CSS bookcase.
+        if (window.console) console.warn("[library] 3D view unavailable:", err);
+        scene3d = null;
+      });
+  }
+
+  function refreshSelection() {
+    if (scene3d) scene3d.setActive(state.active);
+    else renderGrid();
+  }
+
   function renderGrid() {
+    if (countEl) {
+      countEl.textContent = String(state.placements.length);
+    }
+    if (scene3d) {
+      scene3d.update(state.shelves, state.placements, state.active);
+      return;
+    }
     if (!state.shelves.length) {
       stage.innerHTML = '<p class="library-empty">—</p>';
       return;
@@ -295,9 +341,6 @@
       });
     });
 
-    if (countEl) {
-      countEl.textContent = String(state.placements.length);
-    }
   }
 
   function setPanelOpen(open) {
@@ -317,7 +360,7 @@
     panelTitle.textContent = caseCode(label, caseNum);
     setPanelOpen(true);
     renderPanelList();
-    renderGrid();
+    refreshSelection();
     workQ.value = "";
     workResults.innerHTML = "";
     if (workVol) workVol.value = "1";
@@ -332,7 +375,7 @@
     panelTitle.textContent = i18n.panelTitle;
     setPanelOpen(false);
     if (panelList) panelList.innerHTML = "";
-    renderGrid();
+    refreshSelection();
   }
 
   function renderPanelList() {
@@ -351,7 +394,7 @@
       } else {
         html +=
           '<span style="width:36px;height:52px;border-radius:4px;background:' +
-          spineColor(p.title, p.id) +
+          (scene3d ? scene3d.colorFor(p.title) : spineColor(p.title, p.id)) +
           '"></span>';
       }
       html += '<div class="meta"><strong>' + esc(p.title) + "</strong>";
@@ -540,12 +583,14 @@
 
   if (zoomIn) {
     zoomIn.addEventListener("click", function () {
+      if (scene3d) return scene3d.zoomIn();
       state.zoom = Math.min(2.4, Math.round((state.zoom + 0.12) * 100) / 100);
       applyView();
     });
   }
   if (zoomOut) {
     zoomOut.addEventListener("click", function () {
+      if (scene3d) return scene3d.zoomOut();
       state.zoom = Math.max(0.45, Math.round((state.zoom - 0.12) * 100) / 100);
       applyView();
     });
@@ -555,6 +600,7 @@
     stage.addEventListener(
       "wheel",
       function (e) {
+        if (scene3d) return;
         e.preventDefault();
         var delta = e.deltaY > 0 ? -0.08 : 0.08;
         state.zoom = Math.max(
@@ -567,7 +613,7 @@
     );
 
     stage.addEventListener("pointerdown", function (e) {
-      if (e.button !== 0) return;
+      if (scene3d || e.button !== 0) return;
       drag.active = true;
       drag.moved = false;
       drag.x = e.clientX;
@@ -608,6 +654,20 @@
     stage.addEventListener("pointercancel", endPan);
   }
 
+  var resetBtn = document.getElementById("library-view-reset");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", function () {
+      if (scene3d) {
+        scene3d.resetView();
+        return;
+      }
+      state.zoom = 1.15;
+      state.panX = 0;
+      state.panY = 0;
+      applyView();
+    });
+  }
+
   setPanelOpen(false);
-  load();
+  init3d().then(load);
 })();

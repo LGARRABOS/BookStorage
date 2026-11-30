@@ -140,8 +140,14 @@
     });
   }
 
+  var scene3d = null;
+
   function renderPreview() {
     if (!stage) return;
+    if (scene3d) {
+      scene3d.update(shelves, placements, null);
+      return;
+    }
     if (!shelves.length) {
       stage.innerHTML = '<p class="library-empty">' + esc(i18n.empty) + "</p>";
       return;
@@ -364,4 +370,17 @@
   if (addBtn) addBtn.addEventListener("click", addShelf);
 
   renderShelfList();
+
+  // Upgrade the preview to the WebGL bookcase when available.
+  if (stage) {
+    import("/static/js/library-scene.js?v=1")
+      .then(function (mod) {
+        scene3d = mod.createLibraryScene(stage, { interactive: false });
+        renderPreview();
+      })
+      .catch(function (err) {
+        if (window.console) console.warn("[library] 3D preview unavailable:", err);
+        scene3d = null;
+      });
+  }
 })();
