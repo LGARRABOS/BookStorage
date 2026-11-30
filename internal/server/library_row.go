@@ -111,12 +111,12 @@ func (p libraryPlacementRow) Code() string {
 func (p libraryPlacementRow) LocationLabel() string {
 	name := strings.TrimSpace(p.Furniture)
 	if p.RoomLabel.Valid && strings.TrimSpace(p.RoomLabel.String) != "" {
-		name = strings.TrimSpace(p.RoomLabel.String) + " Â· " + name
+		name = strings.TrimSpace(p.RoomLabel.String) + " · " + name
 	}
 	if name == "" {
 		return p.Code()
 	}
-	return name + " Â· " + p.Code()
+	return name + " · " + p.Code()
 }
 
 func (a *App) listLibraryFurniture(userID int) ([]libraryFurnitureRow, error) {

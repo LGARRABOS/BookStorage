@@ -456,6 +456,8 @@ body.library-iso-body .library-page .btn-primary * {
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
+
+.library-edit-layout {
   display: grid;
   grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
   gap: 1rem;
@@ -469,6 +471,18 @@ body.library-iso-body .library-page .btn-primary * {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+}
+
+.library-edit-controls .form-group label {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.library-edit-controls .form-group input {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
 }
 
 .library-edit-section-head {
@@ -683,6 +697,19 @@ body.library-iso-body .library-code {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+body.library-iso-body .library-iso-header-actions .btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #64748b;
+  color: #f8fafc;
+  -webkit-text-fill-color: #f8fafc;
+}
+
+body.library-iso-body .library-iso-header-actions .btn-secondary:hover {
+  border-color: var(--lib-accent);
+  color: var(--lib-accent);
+  -webkit-text-fill-color: var(--lib-accent);
 }
 
 .library-iso-stage-wrap {

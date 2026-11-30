@@ -30,7 +30,7 @@
                 <ul class="library-unassigned-list">
                     {{ range .Manga }}
                     <li>
-                        <span>{{ .Title }}</span>
+                        <span>{{ .Title }}{{ if .Volume }} · T{{ .Volume }}{{ end }}</span>
                         <a href="{{ .EditURL }}">{{ t $.T "library.unassigned.open" }}</a>
                     </li>
                     {{ end }}
