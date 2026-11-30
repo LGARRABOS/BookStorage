@@ -148,3 +148,50 @@ func TestAnthropicRefusal(t *testing.T) {
 		t.Fatal("refusal should be an error")
 	}
 }
+
+func TestOllamaCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"models":[{"name":"qwen2.5vl:7b","model":"qwen2.5vl:7b"},{"name":"llava:latest","model":"llava:latest"}]}`)
+	}))
+	defer srv.Close()
+	if err := newOllama(Config{OllamaURL: srv.URL}).Check(context.Background()); err != nil {
+		t.Fatalf("default model should be found: %v", err)
+	}
+	if err := newOllama(Config{OllamaURL: srv.URL, Model: "llava"}).Check(context.Background()); err != nil {
+		t.Fatalf("implicit :latest should match: %v", err)
+	}
+	err := newOllama(Config{OllamaURL: srv.URL, Model: "missing"}).Check(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "ollama pull missing") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestAnthropicCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Header.Get("X-Api-Key") != "good" && r.Header.Get("Authorization") != "Bearer good" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`)
+			return
+		}
+		if !strings.HasSuffix(r.URL.Path, "/v1/models/"+DefaultAnthropicModel) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"not_found_error","message":"model"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"type":"model","id":"`+DefaultAnthropicModel+`","display_name":"Claude","created_at":"2026-01-01T00:00:00Z"}`)
+	}))
+	defer srv.Close()
+	ok := newAnthropic(Config{AnthropicAPIKey: "good"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	if err := ok.Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	bad := newAnthropic(Config{AnthropicAPIKey: "bad"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	if err := bad.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "invalid") {
+		t.Fatalf("bad key err=%v", err)
+	}
+	unknown := newAnthropic(Config{AnthropicAPIKey: "good", Model: "nope"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	if err := unknown.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "unknown model") {
+		t.Fatalf("unknown model err=%v", err)
+	}
+}

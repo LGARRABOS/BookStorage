@@ -252,6 +252,11 @@ var postgresSchemaStatements = []string{
 		created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		PRIMARY KEY (user_id, label_type, label_name)
 	)`,
+	`CREATE TABLE IF NOT EXISTS app_settings (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL,
+		updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`,
 	`CREATE TABLE IF NOT EXISTS admin_audit_log (
 		id BIGSERIAL PRIMARY KEY,
 		actor_user_id BIGINT NOT NULL REFERENCES users(id),

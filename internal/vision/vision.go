@@ -62,6 +62,10 @@ type Analyzer interface {
 	// Name is a short label for logs and the UI ("anthropic", "ollama").
 	Name() string
 	Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error)
+	// Check verifies the provider is reachable and the model available, without analysing anything.
+	Check(ctx context.Context) error
+	// Model is the model name actually used.
+	Model() string
 }
 
 // Config selects and configures a provider.

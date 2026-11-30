@@ -266,6 +266,8 @@ func main() {
 	mux.HandleFunc("/admin/backups", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminBackups)))
 	mux.HandleFunc("/admin/audit", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminAuditLog)))
 	mux.HandleFunc("/admin/jobs", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminJobs)))
+	mux.HandleFunc("/admin/vision", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminVision)))
+	mux.HandleFunc("POST /api/admin/vision/test", app.RequireAdmin(app.RequireWebOnly(app.HandleAPIAdminVisionTest)))
 	mux.HandleFunc("POST /admin/jobs/covers/run", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminJobsRunCovers)))
 	mux.HandleFunc("POST /admin/jobs/bd-covers/run", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminJobsRunBdCovers)))
 	mux.HandleFunc("POST /admin/jobs/bd-covers/replace", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminJobsReplaceBdCovers)))

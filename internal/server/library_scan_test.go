@@ -61,7 +61,9 @@ func TestMatchScan(t *testing.T) {
 
 type fakeAnalyzer struct{ scan *vision.ShelfScan }
 
-func (f fakeAnalyzer) Name() string { return "fake" }
+func (f fakeAnalyzer) Name() string                { return "fake" }
+func (f fakeAnalyzer) Model() string               { return "fake-model" }
+func (f fakeAnalyzer) Check(context.Context) error { return nil }
 func (f fakeAnalyzer) Analyze(context.Context, []vision.Image, vision.Hints) (*vision.ShelfScan, error) {
 	return f.scan, nil
 }

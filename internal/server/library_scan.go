@@ -36,32 +36,38 @@ const (
 )
 
 var (
-	visionOnce     sync.Once
+	visionMu       sync.Mutex
+	visionFor      *App // the cache belongs to one App (tests build several)
+	visionLoaded   bool
 	visionShared   vision.Analyzer
 	visionInitErr  error
 	visionOverride vision.Analyzer // tests
 )
 
-// visionAnalyzer returns the configured photo analyzer, or nil when disabled.
+// resetVisionAnalyzer drops the cached analyzer so the next call reloads the settings.
+func resetVisionAnalyzer() {
+	visionMu.Lock()
+	visionLoaded = false
+	visionMu.Unlock()
+}
+
+// visionAnalyzer returns the configured photo analyzer, or vision.ErrDisabled.
+// Settings saved from the admin UI win over the environment variables.
 func (a *App) visionAnalyzer() (vision.Analyzer, error) {
 	if visionOverride != nil {
 		return visionOverride, nil
 	}
-	visionOnce.Do(func() {
-		if a.Settings == nil {
-			visionInitErr = vision.ErrDisabled
-			return
-		}
-		visionShared, visionInitErr = vision.New(vision.Config{
-			Provider:        a.Settings.VisionProvider,
-			Model:           a.Settings.VisionModel,
-			AnthropicAPIKey: a.Settings.AnthropicAPIKey,
-			OllamaURL:       a.Settings.OllamaURL,
-		})
-		if visionInitErr != nil && !errors.Is(visionInitErr, vision.ErrDisabled) {
-			log.Printf("[library-scan] %v", visionInitErr)
-		}
-	})
+	visionMu.Lock()
+	defer visionMu.Unlock()
+	if visionLoaded && visionFor == a {
+		return visionShared, visionInitErr
+	}
+	cfg := a.loadVisionSettings().config()
+	visionShared, visionInitErr = vision.New(cfg)
+	visionFor, visionLoaded = a, true
+	if visionInitErr != nil && !errors.Is(visionInitErr, vision.ErrDisabled) {
+		log.Printf("[library-scan] %v", visionInitErr)
+	}
 	return visionShared, visionInitErr
 }
 

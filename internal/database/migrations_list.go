@@ -222,4 +222,12 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 `},
 	// Marker only: actual DELETE runs in EnsureSchema after library_placements exists (one-shot).
 	{Version: 26, Name: "cleanup_legacy_manga_library_placements", Up: ""},
+	// Instance-wide settings edited from the admin UI (they override the matching env vars).
+	{Version: 27, Name: "app_settings", Up: `
+CREATE TABLE IF NOT EXISTS app_settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL,
+	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+`},
 }

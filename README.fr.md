@@ -74,6 +74,8 @@ La bibliothèque physique peut créer un meuble à partir de photos : un modèle
 
 Avec `anthropic`, les photos sont envoyées à l'API Anthropic. Avec `ollama`, elles ne quittent pas votre réseau.
 
+Les administrateurs peuvent aussi tout régler depuis l'interface web, dans **Administration › Scan photo** (avec un test de connexion). Les valeurs enregistrées là remplacent les variables d'environnement et s'appliquent sans redémarrage.
+
 ---
 
 ## Documentation

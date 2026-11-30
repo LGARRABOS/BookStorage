@@ -1,0 +1,164 @@
+{{ define "admin_vision" }}
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {{template "site_head_icons" .}}
+    <title>{{ t .T "admin.vision.title" }} - BookStorage</title>
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/mobile.css">
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <link rel="stylesheet" href="/static/css/pages/admin-vision.css?v=1">
+    <script src="/static/js/appearance-init.js"></script>
+</head>
+<body>
+    {{ template "hub_topbar" . }}
+    {{ template "admin_update_banner" . }}
+    <main class="page-body">
+        <div class="container content-card">
+            <section class="page-section">
+                <header class="section-header">
+                    <h1>{{ t .T "admin.vision.title" }}</h1>
+                    {{ template "admin_tabs" . }}
+                </header>
+
+                <div class="vision-admin">
+                    <p class="vision-intro">{{ t .T "admin.vision.intro" }}</p>
+
+                    {{ if eq .VisionSaved "1" }}<p class="vision-flash vision-flash--ok">{{ t .T "admin.vision.saved" }}</p>{{ end }}
+                    {{ if eq .VisionSaved "reset" }}<p class="vision-flash vision-flash--ok">{{ t .T "admin.vision.reset_done" }}</p>{{ end }}
+                    {{ if .VisionError }}<p class="vision-flash vision-flash--err">
+                        {{ if eq .VisionError "key" }}{{ t .T "admin.vision.err_key" }}
+                        {{ else if eq .VisionError "url" }}{{ t .T "admin.vision.err_url" }}
+                        {{ else }}{{ t .T "admin.vision.err_generic" }}{{ end }}
+                    </p>{{ end }}
+
+                    <div class="vision-status vision-status--{{ .VisionStatus }}">
+                        <span class="vision-dot" aria-hidden="true"></span>
+                        <div class="vision-status-text">
+                            <strong>
+                                {{ if eq .VisionStatus "on" }}{{ t .T "admin.vision.status_on" }}
+                                {{ else if eq .VisionStatus "error" }}{{ t .T "admin.vision.status_error" }}
+                                {{ else }}{{ t .T "admin.vision.status_off" }}{{ end }}
+                            </strong>
+                            {{ if .VisionStatusError }}<span class="vision-muted">{{ .VisionStatusError }}</span>{{ end }}
+                            <span class="vision-muted" id="vision-test-result" aria-live="polite"></span>
+                        </div>
+                        {{ if eq .VisionStatus "on" }}<button type="button" class="btn" id="vision-test">{{ t .T "admin.vision.test" }}</button>{{ end }}
+                    </div>
+
+                    <form method="post" action="/admin/vision" class="vision-form" id="vision-form" autocomplete="off">
+                        <fieldset class="vision-providers">
+                            <legend>{{ t .T "admin.vision.provider" }}{{ if eq .Vision.ProviderSource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}</legend>
+                            <label class="vision-choice">
+                                <input type="radio" name="provider" value="off"{{ if eq .VisionSelected "off" }} checked{{ end }}>
+                                <span><strong>{{ t .T "admin.vision.p_off" }}</strong><small>{{ t .T "admin.vision.p_off_hint" }}</small></span>
+                            </label>
+                            <label class="vision-choice">
+                                <input type="radio" name="provider" value="anthropic"{{ if eq .VisionSelected "anthropic" }} checked{{ end }}>
+                                <span><strong>{{ t .T "admin.vision.p_anthropic" }}</strong><small>{{ t .T "admin.vision.p_anthropic_hint" }}</small></span>
+                            </label>
+                            <label class="vision-choice">
+                                <input type="radio" name="provider" value="ollama"{{ if eq .VisionSelected "ollama" }} checked{{ end }}>
+                                <span><strong>{{ t .T "admin.vision.p_ollama" }}</strong><small>{{ t .T "admin.vision.p_ollama_hint" }}</small></span>
+                            </label>
+                        </fieldset>
+
+                        <div class="vision-field" data-for="anthropic">
+                            <label for="vision-key">{{ t .T "admin.vision.api_key" }}{{ if eq .Vision.APIKeySource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}</label>
+                            <input type="password" id="vision-key" name="api_key" spellcheck="false" autocomplete="new-password"
+                                   placeholder="{{ if .VisionKeyMasked }}{{ .VisionKeyMasked }}{{ else }}sk-ant-…{{ end }}">
+                            <small class="vision-muted">{{ if .VisionKeyMasked }}{{ t .T "admin.vision.api_key_keep" }}{{ else }}{{ t .T "admin.vision.api_key_hint" }}{{ end }}</small>
+                            {{ if eq .Vision.APIKeySource "admin" }}
+                            <label class="vision-inline"><input type="checkbox" name="clear_key" value="1"> {{ t .T "admin.vision.api_key_clear" }}</label>
+                            {{ end }}
+                        </div>
+
+                        <div class="vision-field" data-for="ollama">
+                            <label for="vision-url">{{ t .T "admin.vision.ollama_url" }}{{ if eq .Vision.OllamaSource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}</label>
+                            <input type="url" id="vision-url" name="ollama_url" spellcheck="false"
+                                   value="{{ if eq .Vision.OllamaSource "admin" }}{{ .Vision.OllamaURL }}{{ end }}"
+                                   placeholder="{{ if .Vision.OllamaURL }}{{ .Vision.OllamaURL }}{{ else }}{{ .VisionDefaultURL }}{{ end }}">
+                            <small class="vision-muted">{{ t .T "admin.vision.ollama_url_hint" }}</small>
+                        </div>
+
+                        <div class="vision-field" data-for="anthropic ollama">
+                            <label for="vision-model">{{ t .T "admin.vision.model" }}{{ if eq .Vision.ModelSource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}</label>
+                            <input type="text" id="vision-model" name="model" spellcheck="false" maxlength="200"
+                                   value="{{ if eq .Vision.ModelSource "admin" }}{{ .Vision.Model }}{{ end }}"
+                                   data-default-anthropic="{{ index .VisionDefaultModel "anthropic" }}"
+                                   data-default-ollama="{{ index .VisionDefaultModel "ollama" }}"
+                                   data-env="{{ if eq .Vision.ModelSource "env" }}{{ .Vision.Model }}{{ end }}">
+                            <small class="vision-muted">{{ t .T "admin.vision.model_hint" }}</small>
+                        </div>
+
+                        <p class="vision-privacy" data-for="anthropic">{{ t .T "admin.vision.privacy_anthropic" }}</p>
+                        <p class="vision-privacy" data-for="ollama">{{ t .T "admin.vision.privacy_ollama" }}</p>
+
+                        <div class="vision-actions">
+                            <button type="submit" class="btn btn-primary" name="action" value="save">{{ t .T "admin.vision.save" }}</button>
+                            {{ if .Vision.HasAdmin }}
+                            <button type="submit" class="btn" name="action" value="reset" formnovalidate>{{ t .T "admin.vision.reset" }}</button>
+                            {{ end }}
+                        </div>
+                        <p class="vision-muted vision-footnote">{{ t .T "admin.vision.env_note" }}</p>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </main>
+    <footer class="page-footer"><div class="container"><p>BookStorage</p></div></footer>
+    <script src="/static/js/appearance.js"></script>
+    <script nonce="{{ .CSPNonce }}">
+    (function () {
+        var form = document.getElementById('vision-form');
+        var model = document.getElementById('vision-model');
+        function current() {
+            var r = form.querySelector('input[name="provider"]:checked');
+            return r ? r.value : 'off';
+        }
+        function sync() {
+            var p = current();
+            form.querySelectorAll('[data-for]').forEach(function (el) {
+                el.hidden = el.getAttribute('data-for').split(' ').indexOf(p) < 0;
+            });
+            model.placeholder = model.getAttribute('data-env') || model.getAttribute('data-default-' + p) || '';
+        }
+        form.addEventListener('change', sync);
+        sync();
+
+        var btn = document.getElementById('vision-test');
+        var out = document.getElementById('vision-test-result');
+        if (!btn) return;
+        var msgs = {
+            running: {{ jsstr (t .T "admin.vision.test_running") }},
+            ok: {{ jsstr (t .T "admin.vision.test_ok") }},
+            fail: {{ jsstr (t .T "admin.vision.test_fail") }}
+        };
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            out.className = 'vision-muted';
+            out.textContent = msgs.running;
+            fetch('/api/admin/vision/test', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json(); })
+                .then(function (j) {
+                    if (j.ok) {
+                        out.className = 'vision-test-ok';
+                        out.textContent = msgs.ok.replace('{model}', j.model || '') + (j.ms != null ? ' (' + j.ms + ' ms)' : '');
+                    } else {
+                        out.className = 'vision-test-fail';
+                        out.textContent = msgs.fail + ' ' + (j.error || '');
+                    }
+                })
+                .catch(function (e) {
+                    out.className = 'vision-test-fail';
+                    out.textContent = msgs.fail + ' ' + e;
+                })
+                .finally(function () { btn.disabled = false; });
+        });
+    })();
+    </script>
+</body>
+</html>
+{{ end }}

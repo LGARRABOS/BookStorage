@@ -1,0 +1,63 @@
+/* Admin › Photo scan */
+.vision-admin { max-width: 44rem; }
+.vision-intro { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 1rem; }
+.vision-muted { color: var(--text-muted); font-size: 0.82rem; }
+.vision-flash { padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.9rem; margin: 0 0 1rem; }
+.vision-flash--ok { background: var(--success-soft); color: var(--success); }
+.vision-flash--err { background: var(--danger-soft); color: var(--danger); }
+
+.vision-status {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.85rem 1rem; margin-bottom: 1.25rem;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+.vision-status-text { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vision-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--text-muted); flex: none; }
+.vision-status--on .vision-dot { background: var(--success); box-shadow: 0 0 0 4px var(--success-soft); }
+.vision-status--error .vision-dot { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+.vision-test-ok { color: var(--success); font-size: 0.85rem; }
+.vision-test-fail { color: var(--danger); font-size: 0.85rem; }
+
+.vision-form { display: flex; flex-direction: column; gap: 1.1rem; }
+.vision-providers { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.vision-providers legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
+.vision-choice {
+  display: flex; gap: 0.75rem; align-items: flex-start; cursor: pointer;
+  padding: 0.75rem 0.9rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color 0.15s, background 0.15s;
+}
+.vision-choice:hover { border-color: var(--primary); }
+.vision-choice:has(input:checked) { border-color: var(--primary); background: var(--primary-muted); }
+.vision-choice input { margin-top: 0.2rem; accent-color: var(--primary); }
+.vision-choice span { display: flex; flex-direction: column; gap: 0.15rem; }
+.vision-choice small { color: var(--text-muted); font-size: 0.82rem; }
+
+.vision-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.vision-field > label { font-weight: 600; font-size: 0.92rem; }
+.vision-field input[type="text"],
+.vision-field input[type="url"],
+.vision-field input[type="password"] {
+  width: 100%; padding: 0.6rem 0.75rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle); background: var(--input-bg); color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem;
+}
+.vision-field input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.vision-inline { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-muted); }
+.vision-src {
+  display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: var(--radius-pill);
+  background: var(--warning-soft); color: var(--warning); font-size: 0.72rem; font-weight: 600; vertical-align: middle;
+}
+.vision-privacy {
+  margin: 0; padding: 0.6rem 0.85rem; border-left: 3px solid var(--primary);
+  background: var(--primary-muted); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 0.85rem;
+}
+.vision-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.vision-footnote { margin: 0; }
+.vision-admin [hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  .vision-status { flex-wrap: wrap; }
+  .vision-status .btn { width: 100%; }
+}

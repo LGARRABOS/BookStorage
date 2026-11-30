@@ -76,6 +76,8 @@ The physical library can create a piece of furniture from photos of a bookcase: 
 
 With `anthropic`, photos are sent to the Anthropic API. With `ollama`, they never leave your network.
 
+Admins can also set all of this from the web UI, under **Administration › Photo scan** (with a connection test). Values saved there override the environment variables and apply without a restart.
+
 ---
 
 ## Documentation

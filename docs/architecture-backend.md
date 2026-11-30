@@ -90,6 +90,8 @@ Meubles, étagères et rangements des tomes physiques (manga papier et BD).
 | `handlers_library_api.go` | API JSON des rangements (`/api/library/...`) |
 | `library_row.go` | Types ligne DB |
 | `library_scan.go` | Scan par photo : appel à `internal/vision`, rapprochement des titres, création du meuble |
+| `admin_vision.go` | Admin › Scan photo : réglages du fournisseur (priorité sur les variables d'environnement), test de connexion |
+| `app_settings.go` | Table clé/valeur `app_settings` pour les réglages d'instance modifiables depuis l'admin |
 
 Côté front : `static/js/library-grid.js` / `library-edit.js` (pages), `library-scene.js` (vue 3D, module ES chargé à la demande, repli sur la vue CSS) et `library-scan.js` (scan par photo).
 three.js est embarqué dans `static/lib/three/` (pas de CDN, compatible avec la CSP `script-src 'self'`).

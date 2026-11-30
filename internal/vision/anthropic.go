@@ -35,6 +35,26 @@ func newAnthropic(cfg Config, opts ...option.RequestOption) *anthropicAnalyzer {
 
 func (a *anthropicAnalyzer) Name() string { return "anthropic" }
 
+func (a *anthropicAnalyzer) Model() string { return a.model }
+
+// Check validates the API key and the model with a models lookup (no tokens billed).
+func (a *anthropicAnalyzer) Check(ctx context.Context) error {
+	if _, err := a.client.Models.Get(ctx, a.model, anthropic.ModelGetParams{}); err != nil {
+		var apiErr *anthropic.Error
+		if errors.As(err, &apiErr) {
+			switch apiErr.StatusCode {
+			case 401, 403:
+				return errors.New("vision: invalid Anthropic API key")
+			case 404:
+				return fmt.Errorf("vision: unknown model %q", a.model)
+			}
+			return fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
+		}
+		return fmt.Errorf("vision: anthropic unreachable: %w", err)
+	}
+	return nil
+}
+
 func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error) {
 	if len(images) == 0 {
 		return nil, errors.New("vision: no image")

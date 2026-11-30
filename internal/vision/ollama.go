@@ -40,6 +40,43 @@ func newOllama(cfg Config) *ollamaAnalyzer {
 
 func (o *ollamaAnalyzer) Name() string { return "ollama" }
 
+func (o *ollamaAnalyzer) Model() string { return o.model }
+
+// Check verifies the Ollama server answers and the model has been pulled.
+func (o *ollamaAnalyzer) Check(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.baseURL+"/api/tags", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := o.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("vision: ollama unreachable at %s: %w", o.baseURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("vision: ollama error %d at %s", resp.StatusCode, o.baseURL)
+	}
+	var tags struct {
+		Models []struct {
+			Name  string `json:"name"`
+			Model string `json:"model"`
+		} `json:"models"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&tags); err != nil {
+		return fmt.Errorf("vision: unexpected ollama answer: %w", err)
+	}
+	want := o.model
+	if !strings.Contains(want, ":") {
+		want += ":latest"
+	}
+	for _, m := range tags.Models {
+		if m.Name == o.model || m.Name == want || m.Model == o.model || m.Model == want {
+			return nil
+		}
+	}
+	return fmt.Errorf("vision: model %q is not installed on the Ollama server (run: ollama pull %s)", o.model, o.model)
+}
+
 type ollamaMessage struct {
 	Role    string   `json:"role"`
 	Content string   `json:"content"`
