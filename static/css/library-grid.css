@@ -5,12 +5,13 @@
   --lib-wood-dark: #8b6914;
   --lib-wood-deep: #5c4033;
   --lib-wood-face: #d4b896;
-  --lib-scene-bg: #0f1419;
-  --lib-panel-bg: #1a222d;
+  --lib-scene-bg: #0f172a;
+  --lib-panel-bg: #1e293b;
   --lib-panel-border: rgba(148, 163, 184, 0.22);
-  --lib-accent: #a3e635;
-  --lib-accent-soft: rgba(163, 230, 53, 0.18);
-  --lib-text: #e8eef5;
+  --lib-accent: #a5b4fc;
+  --lib-accent-soft: rgba(129, 140, 248, 0.18);
+  --lib-accent-strong: #6366f1;
+  --lib-text: #e2e8f0;
   --lib-muted: #94a3b8;
 }
 
@@ -56,7 +57,7 @@ body.library-iso-body .page-body {
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
 }
 
 .library-search-row {
@@ -68,7 +69,7 @@ body.library-iso-body .page-body {
 .library-search-row input {
   flex: 1;
   padding: 0.7rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--background);
   color: var(--text-primary);
@@ -85,7 +86,7 @@ body.library-iso-body .page-body {
   flex-direction: column;
   gap: 0.35rem;
   padding: 1.15rem 1.25rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   text-decoration: none;
   color: inherit;
   background: var(--surface);
@@ -117,7 +118,7 @@ body.library-iso-body .page-body {
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0.1rem 0.45rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-xs);
   background: rgba(15, 118, 110, 0.12);
   color: #0f766e;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -183,7 +184,7 @@ body.library-iso-body .page-body {
   gap: 0.4rem;
   margin: 0 0 1rem;
   padding: 0.55rem 0.85rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   background: rgba(15, 118, 110, 0.1);
   color: #0f766e;
   font-size: 0.92rem;
@@ -213,7 +214,7 @@ body.library-iso-body .page-footer {
 /* Iso topbar — dark bar matching the scene */
 .library-iso-topbar.topbar {
   background: rgba(10, 14, 20, 0.96);
-  border-bottom: 1px solid rgba(163, 230, 53, 0.18);
+  border-bottom: 1px solid rgba(129, 140, 248, 0.18);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(14px);
 }
@@ -257,7 +258,7 @@ body.library-iso-body .page-footer {
   align-items: center;
   height: 36px;
   padding: 0 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.04);
   color: #dbe4f0 !important;
@@ -269,16 +270,16 @@ body.library-iso-body .page-footer {
 
 .library-iso-nav-link:hover,
 .library-iso-nav-link:focus-visible {
-  background: rgba(163, 230, 53, 0.12);
-  border-color: rgba(163, 230, 53, 0.35);
+  background: rgba(129, 140, 248, 0.12);
+  border-color: rgba(129, 140, 248, 0.35);
   color: var(--lib-accent) !important;
 }
 
 .library-iso-nav-link.is-active {
   background: var(--lib-accent-soft);
-  border-color: rgba(163, 230, 53, 0.55);
+  border-color: rgba(129, 140, 248, 0.55);
   color: var(--lib-accent) !important;
-  box-shadow: 0 0 0 1px rgba(163, 230, 53, 0.15);
+  box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.15);
 }
 
 .library-iso-nav-link--muted {
@@ -308,7 +309,7 @@ body.library-iso-body .form-card,
 body.library-iso-body .library-furniture-card {
   background: var(--lib-panel-bg);
   border: 1px solid var(--lib-panel-border);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   color: var(--lib-text);
 }
 
@@ -325,7 +326,7 @@ body.library-iso-body .library-page .form-group input,
 body.library-iso-body .library-page .form-group select {
   width: 100%;
   padding: 0.7rem 0.9rem;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-md);
 }
 
 body.library-iso-body .library-furniture-card:hover {
@@ -354,7 +355,7 @@ body.library-iso-body #library-new-cases {
   border: 1px solid #64748b !important;
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;
-  caret-color: #a3e635;
+  caret-color: var(--lib-accent);
 }
 
 body.library-iso-body .library-page input::placeholder,
@@ -371,7 +372,7 @@ body.library-iso-body .library-edit-next {
 }
 
 body.library-iso-body .library-shelf-label {
-  color: #a3e635 !important;
+  color: var(--lib-accent) !important;
 }
 
 /* Edit panel: force readable text (layout is outside .library-page) */
@@ -399,7 +400,7 @@ body.library-iso-body .library-edit-controls .library-edit-next {
 body.library-iso-body .library-edit-controls .library-shelf-label,
 body.library-iso-body .library-edit-controls .library-edit-next strong,
 body.library-iso-body .library-edit-controls .library-edit-status {
-  color: #a3e635 !important;
+  color: var(--lib-accent) !important;
 }
 
 body.library-iso-body .library-edit-controls .btn,
@@ -413,10 +414,10 @@ body.library-iso-body .library-edit-controls .btn-sm {
 
 body.library-iso-body .library-edit-controls .btn-primary,
 body.library-iso-body .library-edit-controls .btn-primary * {
-  background: #a3e635 !important;
-  border-color: #a3e635 !important;
-  color: #14201a !important;
-  -webkit-text-fill-color: #14201a !important;
+  background: var(--lib-accent-strong) !important;
+  border-color: var(--lib-accent-strong) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
 
 body.library-iso-body .library-edit-controls .btn-danger,
@@ -452,8 +453,8 @@ body.library-iso-body .library-page .btn-secondary {
 
 body.library-iso-body .library-page .btn-primary,
 body.library-iso-body .library-page .btn-primary * {
-  color: #14201a !important;
-  -webkit-text-fill-color: #14201a !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
   display: grid;
   grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
@@ -541,7 +542,7 @@ body.library-iso-body .library-page .btn-primary * {
 .library-edit-preview {
   position: sticky;
   top: 5.5rem;
-  border-radius: 1.1rem;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--lib-panel-border);
   background: var(--lib-panel-bg);
   padding: 1rem;
@@ -586,9 +587,9 @@ body.library-iso-body .library-page .btn-primary * {
 }
 
 body.library-iso-body .library-page .btn-primary {
-  background: var(--lib-accent);
-  border-color: var(--lib-accent);
-  color: #14201a;
+  background: var(--lib-accent-strong);
+  border-color: var(--lib-accent-strong);
+  color: #ffffff;
 }
 
 body.library-iso-body .library-page .btn-secondary {
@@ -607,7 +608,7 @@ body.library-iso-body .library-page .form-alert--error {
   background: rgba(239, 68, 68, 0.12);
   color: #fecaca;
   border: 1px solid rgba(239, 68, 68, 0.35);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
 }
@@ -667,7 +668,7 @@ body.library-iso-body .library-code {
   gap: 0.45rem;
   margin-top: 0.5rem;
   padding: 0.35rem 0.7rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.06);
   font-size: 0.85rem;
   color: var(--lib-muted);
@@ -688,10 +689,10 @@ body.library-iso-body .library-code {
   position: relative;
   flex: 1;
   min-height: 520px;
-  border-radius: 1.1rem;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--lib-panel-border);
   background:
-    radial-gradient(ellipse 70% 50% at 50% 80%, rgba(163, 230, 53, 0.06), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 50% 80%, rgba(129, 140, 248, 0.06), transparent 60%),
     linear-gradient(160deg, #151b24 0%, #0c1016 100%);
   overflow: hidden;
 }
@@ -712,7 +713,7 @@ body.library-iso-body .library-code {
   align-items: center;
   gap: 0.3rem;
   padding: 0.35rem 0.45rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--lib-panel-border);
   background: rgba(26, 34, 45, 0.92);
   color: var(--lib-text);
@@ -728,7 +729,7 @@ body.library-iso-body .library-code {
 .library-iso-capacity input {
   width: 2.4rem;
   padding: 0.2rem 0.15rem;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--lib-panel-border);
   background: rgba(0, 0, 0, 0.35);
   color: var(--lib-text);
@@ -769,7 +770,7 @@ body.library-iso-body .library-code {
   z-index: 4;
   margin: 0;
   padding: 0.3rem 0.55rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-xs);
   background: rgba(12, 16, 22, 0.72);
   color: var(--lib-muted);
   font-size: 0.72rem;
@@ -816,7 +817,7 @@ body.library-iso-body .library-code {
   background:
     linear-gradient(180deg, #6b4a2e 0%, #4a3220 40%, #3a2718 100%);
   border: 3px solid #2a1a10;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   box-shadow:
     10px 14px 0 rgba(0, 0, 0, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -909,7 +910,7 @@ body.library-iso-body .library-code {
   box-shadow:
     inset 0 10px 16px rgba(0, 0, 0, 0.4),
     0 0 0 3px var(--lib-accent-soft),
-    0 0 16px rgba(163, 230, 53, 0.35),
+    0 0 16px rgba(129, 140, 248, 0.35),
     3px 4px 0 rgba(0, 0, 0, 0.28);
 }
 
@@ -1019,7 +1020,7 @@ body.library-iso-body .library-code {
   gap: 0.85rem;
   background: var(--lib-panel-bg);
   border: 1px solid var(--lib-panel-border);
-  border-radius: 1.1rem;
+  border-radius: var(--radius-lg);
   padding: 1rem 1.1rem 1.25rem;
   color: var(--lib-text);
   max-height: calc(100vh - 7rem);
@@ -1047,9 +1048,9 @@ body.library-iso-body .library-code {
 }
 
 .library-iso-panel .btn-primary {
-  background: var(--lib-accent);
-  border-color: var(--lib-accent);
-  color: #14201a;
+  background: var(--lib-accent-strong);
+  border-color: var(--lib-accent-strong);
+  color: #ffffff;
 }
 
 .library-iso-panel .btn-danger {
@@ -1080,7 +1081,7 @@ body.library-iso-body .library-code {
   width: 36px;
   height: 52px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(0, 0, 0, 0.35);
 }
 
@@ -1136,7 +1137,7 @@ body.library-iso-body .library-code {
   width: 100%;
   margin-top: 0.35rem;
   padding: 0.65rem 0.8rem;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   border: 1px solid var(--lib-panel-border);
   background: rgba(0, 0, 0, 0.25);
   color: var(--lib-text);
@@ -1153,7 +1154,7 @@ body.library-iso-body .library-code {
   text-align: left;
   padding: 0.55rem 0.65rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--lib-text);
   cursor: pointer;

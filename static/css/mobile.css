@@ -137,7 +137,7 @@
   background: var(--mobile-chrome-btn-bg);
   color: var(--mobile-chrome-fg);
   cursor: pointer;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-sm);
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   touch-action: manipulation;
   -webkit-appearance: none;
@@ -257,7 +257,7 @@
   min-height: var(--mobile-touch-min);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: var(--background);
   color: var(--text-primary);
   font-size: 0.95rem;
@@ -292,7 +292,7 @@
   min-height: var(--mobile-touch-min);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: var(--background);
   color: var(--text-primary);
   font-size: 0.95rem;
@@ -334,7 +334,7 @@ a.mobile-sheet-btn--link {
   gap: 0.65rem;
   min-height: var(--mobile-touch-min);
   padding: 0.4rem 0.65rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: var(--text-primary);
   font-size: 0.9rem;
@@ -369,7 +369,7 @@ a.mobile-sheet-btn--link {
   padding: 0.65rem 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
   font-size: 0.78rem;
   line-height: 1.35;
@@ -459,11 +459,11 @@ a.mobile-sheet-btn--link {
 }
 
 .mobile-sheet-btn--danger {
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .mobile-sheet-btn--danger svg {
-  stroke: #ef4444;
+  stroke: var(--danger);
 }
 
 /* --- Page layout --- */
@@ -571,4 +571,65 @@ a.mobile-sheet-btn--link {
     min-height: 40px;
     flex-shrink: 0;
   }
+}
+
+/* =====================================================================
+   Refonte mobile — marges de la topbar, titre en double, stats en grille
+   ===================================================================== */
+
+/* Le logo et les boutons ne collent plus aux bords de l'écran. */
+.topbar-mobile-v2 .container {
+  padding-left: max(0.85rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.85rem, env(safe-area-inset-right, 0px));
+}
+
+.topbar-mobile-v2 .mobile-brand .brand-logo {
+  height: 2.4rem;
+}
+
+.mobile-icon-btn {
+  box-shadow: none;
+  border-radius: var(--radius-md);
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* La topbar affiche déjà le titre : on masque le h1 de la page. */
+body:has(.topbar-mobile-v2 .mobile-topbar-title) .page-body.mobile-page .section-header > h1:first-child,
+body:has(.topbar-mobile-v2 .mobile-topbar-title) .page-body.mobile-page .form-header-title > h1:first-child {
+  display: none;
+}
+
+/* Statistiques : grille 2 × 2 au lieu d'une carte par écran. */
+.page-body.mobile-page .stats-hero {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-body.mobile-page .stat-box {
+  padding: 1rem 0.75rem;
+  border-radius: var(--radius-lg);
+}
+
+.page-body.mobile-page .stat-number {
+  font-size: 1.8rem;
+}
+
+.page-body.mobile-page .stat-label {
+  font-size: 0.72rem;
+}
+
+/* Onglet « Compte » (un <button>) : neutralise le style global des boutons. */
+button.mobile-bottom-link,
+button.mobile-bottom-link:hover,
+button.mobile-bottom-link:focus-visible {
+  box-shadow: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+button.mobile-bottom-link.is-active {
+  color: var(--primary);
 }

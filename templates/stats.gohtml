@@ -17,71 +17,13 @@
     <title>{{ t .T "stats.title" }} - BookStorage</title>
     {{ if not .IsMobileView }}<link rel="stylesheet" href="/static/css/mobile.css">{{ end }}
     <script src="/static/js/chart.min.js"></script>
-    <style>
-        .stats-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
-        .stat-box { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; text-align: center; box-shadow: var(--shadow-soft); border: 1px solid var(--border-subtle); }
-        .stat-box.primary { background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: white; border: none; }
-        .stat-box.primary .stat-number, .stat-box.primary .stat-label { color: white; }
-        .stat-box.accent { background: linear-gradient(135deg, #f97316 0%, #fb923c 100%); color: white; border: none; }
-        .stat-box.accent .stat-number, .stat-box.accent .stat-label { color: white; }
-        .stat-number { font-size: 2.5rem; font-weight: 700; color: var(--primary); line-height: 1; margin-bottom: 0.35rem; }
-        .stat-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-        .stats-section { margin-bottom: 2rem; }
-        .stats-section h2 { font-size: 1.25rem; margin-bottom: 1rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; }
-        .stats-card { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow-soft); border: 1px solid var(--border-subtle); }
-        .stat-bar { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0; }
-        .stat-bar-label { min-width: 100px; font-weight: 500; color: var(--text-primary); }
-        .stat-bar-track { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
-        .stat-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 4px; }
-        .stat-bar-count { min-width: 40px; text-align: right; font-weight: 600; color: var(--text-secondary); }
-        .top-list { list-style: none; padding: 0; margin: 0; }
-        .top-list li { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid var(--border-subtle); }
-        .top-list li:last-child { border-bottom: none; }
-        .top-list .title { font-weight: 500; color: var(--text-primary); }
-        .top-list .stars { color: #fbbf24; }
-        .empty-stat { text-align: center; padding: 2rem; color: var(--text-muted); }
-        .two-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-        [data-theme="dark"] .stat-box { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .stats-card { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .stat-bar-track { background: rgba(100, 116, 139, 0.4); }
-        [data-theme="dark"] .top-list li { border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .top-list .title { color: #f1f5f9; }
-        .stats-charts-layout { display: flex; flex-direction: column; gap: 1.5rem; }
-        .stats-chart-heading { font-size: 1rem; font-weight: 600; margin: 0 0 1rem 0; color: var(--text-primary); }
-        .stats-chart-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 0.85rem; }
-        .stats-chart-toolbar .toolbar-field { display: flex; flex-direction: column; gap: 0.3rem; margin: 0; }
-        .stats-chart-toolbar .toolbar-field label { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-        .stats-chart-toolbar select,
-        .stats-chart-toolbar input[type="date"] { padding: 0.5rem 0.65rem; border-radius: var(--radius); border: 1px solid var(--border-subtle); background: var(--background); color: var(--text-primary); font-size: 0.88rem; box-shadow: none; }
-        .stats-chart-toolbar .btn-chart-apply {
-            padding: 0.5rem 1rem; border-radius: var(--radius); border: none;
-            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: white; font-weight: 600; font-size: 0.88rem; cursor: pointer;
-        }
-        .stats-chart-toolbar .btn-chart-apply:hover { filter: brightness(1.05); }
-        .stats-chart-custom-range { display: none; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; width: 100%; }
-        .stats-chart-custom-range.visible { display: flex; }
-        .stats-chart-granularity-hint { font-size: 0.78rem; color: var(--text-muted); margin: -0.35rem 0 0.65rem 0; line-height: 1.4; }
-        .stats-chart-canvas-wrap { position: relative; width: 100%; min-height: 260px; height: 280px; }
-        .stats-chart-canvas-wrap.timeline { height: 300px; min-height: 280px; }
-        .stats-chart-canvas-wrap.donut { height: 300px; min-height: 260px; width: 100%; max-width: none; margin: 0; }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/stats.css?v=1">
 </head>
 <body class="{{ if .IsMobileView }}mobile-app-body{{ end }}">
     {{ if .IsMobileView }}
     {{ template "mobile_topbar" . }}
     {{ else }}
-    <header class="topbar">
-        <div class="container nav-layout">
-            {{template "site_brand_dashboard" .}}
-            <nav class="nav-links">
-                <a href="/manga/dashboard">{{ t .T "nav.dashboard" }}</a>
-                {{template "nav_more_menu" .}}
-                {{template "nav_settings_dropdown" .}}
-            </nav>
-        </div>
-    </header>
+    {{ template "app_topbar" . }}
     {{ end }}
 
     <main class="page-body{{ if .IsMobileView }} mobile-page{{ end }}">

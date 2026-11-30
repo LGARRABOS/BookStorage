@@ -20,7 +20,7 @@ table {
   align-items: center;
   gap: 0.45rem;
   padding: 0.55rem 0.85rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9rem;
@@ -50,7 +50,7 @@ table {
 .admin-kpi {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 1.1rem;
 }
 
@@ -78,7 +78,7 @@ table {
   margin-top: 0.85rem;
   white-space: pre-wrap;
   border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 0.9rem;
   background: rgba(79, 70, 229, 0.06);
   color: var(--text-secondary);
@@ -87,7 +87,7 @@ table {
 .admin-tag-badge {
   margin-left: 0.45rem;
   padding: 0.18rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.4;

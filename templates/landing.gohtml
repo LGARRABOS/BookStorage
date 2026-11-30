@@ -11,68 +11,7 @@
     <meta name="description" content="{{ t .T "landing.meta.desc" }}">
     <link rel="stylesheet" href="/static/css/base.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .page-body { padding-top: clamp(4.5rem, 10vw, 5.5rem); }
-        .landing-hero-stage .landing-hero {
-            text-align: center;
-            max-width: 720px;
-            margin: 0 auto;
-            padding: clamp(1rem, 2.5vw, 1.75rem) 1rem clamp(2rem, 4vw, 3rem);
-        }
-        .landing-hero h1 {
-            font-size: clamp(2.2rem, 6vw, 3.25rem);
-            margin-bottom: 1.25rem;
-            line-height: 1.15;
-            background: linear-gradient(135deg, #4f46e5 0%, #f97316 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .landing-hero .subtitle {
-            font-size: 1.15rem;
-            color: var(--text-secondary);
-            max-width: 540px;
-            margin: 0 auto 2.25rem;
-            line-height: 1.65;
-        }
-        .hero-buttons { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
-        .hero-buttons .btn { padding: 0.9rem 2rem; font-size: 1.05rem; }
-        .features { padding: 2.5rem 0 3rem; border-top: 1px solid var(--border-subtle); }
-        .features-title { text-align: center; font-size: 1.6rem; margin-bottom: 2.5rem; color: var(--text-primary); }
-        .features-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 1.25rem;
-            max-width: 1080px;
-            margin: 0 auto;
-        }
-        @media (min-width: 560px) {
-            .features-grid { grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
-        }
-        @media (min-width: 900px) {
-            .features-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-        .feature-item { background: var(--surface); border-radius: var(--radius); padding: 1.75rem; box-shadow: var(--shadow-soft); border: 1px solid var(--border-subtle); transition: transform 0.2s ease, box-shadow 0.2s ease; }
-        .feature-item:hover { transform: translateY(-4px); box-shadow: var(--shadow-base); }
-        .feature-item .icon { font-size: 2.2rem; margin-bottom: 0.75rem; display: block; }
-        .feature-item h3 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text-primary); }
-        .feature-item p { font-size: 0.95rem; color: var(--text-muted); margin: 0; line-height: 1.5; }
-        .cta-section { text-align: center; padding: 4rem 1rem; margin-top: 2rem; background: var(--primary-muted); border-radius: var(--radius); position: relative; }
-        .cta-section h2 { font-size: 1.8rem; margin-bottom: 1rem; }
-        .cta-section p { color: var(--text-secondary); margin-bottom: 1.5rem; }
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; transition: background 0.2s ease; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-        .selfhost-banner { text-align: center; padding: 2rem 1rem; margin-top: 3rem; border-top: 1px solid var(--border-subtle); }
-        .selfhost-banner p { color: var(--text-muted); font-size: 0.95rem; margin: 0; }
-        .selfhost-banner a { color: var(--primary); font-weight: 600; text-decoration: none; }
-        .selfhost-banner a:hover { text-decoration: underline; }
-        .github-icon { display: inline-block; vertical-align: middle; margin-right: 0.3rem; }
-        [data-theme="dark"] .feature-item { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .cta-section { background: rgba(51, 65, 85, 0.5); }
-        [data-theme="dark"] .btn-secondary { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; }
-        [data-theme="dark"] .selfhost-banner { border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .features { border-color: rgba(100, 116, 139, 0.3); }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/landing.css?v=1">
 </head>
 <body>
     <header class="topbar">

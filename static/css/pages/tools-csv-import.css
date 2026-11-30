@@ -1,0 +1,7 @@
+/* Styles de la page, sortis de templates/tools_csv_import.gohtml */
+
+.lang-toggle { padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; }
+.csv-preview { overflow-x: auto; margin-top: 1rem; }
+.csv-preview table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+.csv-preview th, .csv-preview td { border: 1px solid var(--border-subtle); padding: 0.35rem 0.5rem; }
+.err { color: #b91c1c; margin: 0.5rem 0; }

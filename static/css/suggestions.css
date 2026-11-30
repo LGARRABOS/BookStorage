@@ -24,7 +24,7 @@
   margin: 0;
   padding: 1.15rem 1.35rem 1.25rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   background:
     radial-gradient(120% 140% at 0% 0%, var(--primary-muted) 0%, transparent 55%),
     var(--surface);
@@ -56,7 +56,7 @@
   padding: 0.28rem;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
 }
 
@@ -69,7 +69,7 @@
   min-height: 2.35rem;
   padding: 0.4rem 1.05rem;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
   font-size: 0.9rem;
@@ -116,7 +116,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   padding: 0.12rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid currentColor;
 }
 
@@ -132,7 +132,7 @@
   color: var(--text-secondary);
   background: rgba(244, 63, 94, 0.08);
   border: 1px solid rgba(244, 63, 94, 0.2);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-lg);
   padding: 0.75rem 1rem;
   margin: 0;
 }
@@ -155,7 +155,7 @@
 .sugg-page .reco-quiz-open {
   min-height: 2.2rem;
   padding: 0.4rem 0.95rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -216,7 +216,7 @@
 .sugg-explore {
   margin-bottom: 0;
   padding: 1.2rem 1.3rem 1.35rem;
-  border-radius: 1.2rem;
+  border-radius: var(--radius-lg);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
 }
 
@@ -269,7 +269,7 @@
   position: relative;
   gap: 0;
   padding: 0.42rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.8rem;
   font-weight: 550;
   background: var(--input-bg);
@@ -320,7 +320,7 @@
   min-width: 8.5rem;
   padding: 0.5rem 2rem 0.5rem 0.8rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.88rem;
   background: var(--input-bg);
   color: var(--text-primary);

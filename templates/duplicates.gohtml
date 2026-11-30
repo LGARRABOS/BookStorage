@@ -10,33 +10,11 @@
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-        .notice { margin: 0 0 1rem 0; padding: 0.75rem 0.9rem; border-radius: 0.75rem; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.25); color: #15803d; }
-        .group { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 1rem; padding: 1rem; margin-bottom: 1rem; }
-        .group h2 { margin: 0 0 0.35rem 0; font-size: 1.05rem; color: var(--text-primary); }
-        .group p { margin: 0 0 0.8rem 0; color: var(--text-muted); font-size: 0.9rem; }
-        .works { width: 100%; border-collapse: collapse; }
-        .works th, .works td { padding: 0.55rem 0.6rem; border-top: 1px solid var(--border-subtle); text-align: left; font-size: 0.86rem; color: var(--text-secondary); vertical-align: top; }
-        .works th { color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; }
-        .works code { font-size: 0.78rem; }
-        .merge-row { display:flex; gap:0.6rem; align-items:flex-end; flex-wrap:wrap; margin-top:0.75rem; }
-        .merge-row select { padding: 0.65rem 0.85rem; border: 1px solid var(--border-subtle); border-radius: 0.75rem; font-size: 0.9rem; background: var(--background); color: var(--text-primary); }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/duplicates.css?v=1">
 </head>
 <body>
     {{ if not .IsMobileView }}
-    <header class="topbar">
-        <div class="container nav-layout">
-            {{template "site_brand_dashboard" .}}
-            <nav class="nav-links">
-                <a href="/manga/dashboard">{{ t .T "nav.dashboard" }}</a>
-                {{template "nav_more_menu" .}}
-                {{template "nav_settings_dropdown" .}}
-            </nav>
-        </div>
-    </header>
+    {{ template "app_topbar" . }}
     {{ end }}
 
     <main class="page-body{{ if .IsMobileView }} mobile-page{{ end }}">

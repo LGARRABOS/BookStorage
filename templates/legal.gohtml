@@ -9,25 +9,7 @@
     <title>{{ t .T "legal.title" }} - {{ .SiteName }}</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .legal-container { max-width: 800px; margin: 0 auto; padding: 2rem 1rem; }
-        .legal-header { text-align: center; margin-bottom: 3rem; }
-        .legal-header h1 { font-size: 2rem; margin-bottom: 0.5rem; }
-        .legal-header p { color: var(--text-muted); }
-        .legal-section { background: var(--surface); border-radius: var(--radius); padding: 1.5rem 2rem; margin-bottom: 1.5rem; border: 1px solid var(--border-subtle); }
-        .legal-section h2 { font-size: 1.25rem; margin-bottom: 1rem; color: var(--primary); display: flex; align-items: center; gap: 0.5rem; }
-        .legal-section p { color: var(--text-secondary); line-height: 1.7; margin: 0.5rem 0; }
-        .legal-section strong { color: var(--text-primary); }
-        .legal-info { display: grid; gap: 0.5rem; }
-        .legal-info-row { display: flex; gap: 0.5rem; }
-        .legal-info-row .label { color: var(--text-muted); min-width: 120px; }
-        .legal-info-row .value { color: var(--text-primary); }
-        .back-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--primary); text-decoration: none; margin-bottom: 2rem; }
-        .back-link:hover { text-decoration: underline; }
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; transition: background 0.2s ease; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-        [data-theme="dark"] .legal-section { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/legal.css?v=1">
 </head>
 <body>
     <header class="topbar">

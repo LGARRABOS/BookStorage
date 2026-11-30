@@ -4,7 +4,7 @@
 
 .catalog-explore-section {
   background: var(--surface);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   padding: 1rem 1.25rem;
   border: 1px solid var(--border-subtle);
   margin-bottom: 1.5rem;
@@ -97,7 +97,7 @@
 .catalog-explore-toolbar select {
   padding: 0.55rem 2rem 0.55rem 0.75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   font-size: 0.9rem;
   background: var(--background);
   cursor: pointer;
@@ -173,7 +173,7 @@
 #reco-detail-modal .modal-dialog {
   position: relative;
   background: var(--surface);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   max-width: 90%;
   max-height: 90vh;
@@ -188,7 +188,7 @@
   width: 36px;
   height: 36px;
   border: none;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--input-bg);
   color: var(--text-muted);
   font-size: 1.5rem;

@@ -5,16 +5,7 @@
     {{ template "mobile_shell_head" . }}
     <title>{{ t .T "anime.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/dashboard-mobile.css?v=17">
-    <style>
-        .anime-mobile-row { display: flex; align-items: center; gap: 0.5rem; text-decoration: none; color: inherit; }
-        .anime-mobile-row-main { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; text-decoration: none; color: inherit; }
-        .anime-mobile-ep-controls { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
-        .anime-mobile-ep-controls button {
-            width: 32px; height: 32px; border-radius: 0.5rem; border: 1px solid var(--border-subtle);
-            background: var(--background); color: var(--text-primary); font-size: 1.1rem; line-height: 1; cursor: pointer;
-        }
-        .anime-ep-count { font-weight: 600; min-width: 1.75rem; text-align: center; font-size: 0.9rem; }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/mobile-anime-dashboard.css?v=1">
 </head>
 <body class="mobile-app-body mobile-dashboard-body">
     {{ template "mobile_topbar" . }}

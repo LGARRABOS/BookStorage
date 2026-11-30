@@ -76,6 +76,7 @@ func (a *App) baseData(r *http.Request) map[string]any {
 		"ViewMode":             mode,
 		"IsMobileView":         isMobile,
 		"CurrentPath":          currentPath,
+		"NavSection":           navSection(currentPath),
 		"AppVersion":           a.Version,
 		"GoogleOAuthEnabled":   googleOAuth,
 		"PasswordResetEnabled": passwordReset,
@@ -124,6 +125,14 @@ func (a *App) mergeData(r *http.Request, extra map[string]any) map[string]any {
 	data := a.baseData(r)
 	for k, v := range extra {
 		data[k] = v
+	}
+	// Shared topbar: account menu needs IsAdmin on every page, not only dashboards.
+	if _, ok := data["IsAdmin"]; !ok && r != nil && a.DB != nil {
+		if uid, ok := a.currentUserID(r); ok {
+			var isAdmin int
+			_ = a.DB.QueryRow(`SELECT is_admin FROM users WHERE id = ?`, uid).Scan(&isAdmin)
+			data["IsAdmin"] = isAdmin == 1
+		}
 	}
 	// Admin nav: SQLite → PostgreSQL tab (superadmin, not already on Postgres).
 	if r != nil && r.URL != nil && strings.HasPrefix(r.URL.Path, "/admin/") {
@@ -580,4 +589,29 @@ func (a *App) WithErrorPages(next http.Handler) http.Handler {
 		w.WriteHeader(status)
 		_, _ = w.Write(rec.body.Bytes())
 	})
+}
+
+// navSection maps a request path to the topbar section used to pick the
+// contextual links and highlight the active entry in the section switcher.
+func navSection(path string) string {
+	switch {
+	case strings.HasPrefix(path, "/manga-phys"):
+		return "manga_phys"
+	case strings.HasPrefix(path, "/manga"):
+		return "manga"
+	case strings.HasPrefix(path, "/anime"):
+		return "anime"
+	case strings.HasPrefix(path, "/bd"):
+		return "bd"
+	case strings.HasPrefix(path, "/library"):
+		return "library"
+	case strings.HasPrefix(path, "/tools"):
+		return "tools"
+	case strings.HasPrefix(path, "/profile"):
+		return "profile"
+	case strings.HasPrefix(path, "/admin"):
+		return "admin"
+	default:
+		return "hub"
+	}
 }

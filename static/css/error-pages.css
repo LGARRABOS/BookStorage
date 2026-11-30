@@ -60,7 +60,7 @@ body.error-page {
   color: var(--text-secondary);
   text-decoration: none;
   padding: 0.45rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-muted);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-soft);
@@ -98,7 +98,7 @@ body.error-page .page-body.error-page-shell {
 .error-card {
   position: relative;
   padding: 2.25rem 2rem 2rem;
-  border-radius: 1.35rem;
+  border-radius: var(--radius-xl);
   background: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
@@ -141,7 +141,7 @@ body.error-page .page-body.error-page-shell {
   margin-bottom: 1rem;
   font-size: 1.65rem;
   line-height: 1;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   background: var(--primary-muted);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-soft);
@@ -206,7 +206,7 @@ body.error-page .page-body.error-page-shell {
   font-size: 0.85rem;
   word-break: break-all;
   padding: 0.35rem 0.65rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--input-bg);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
@@ -224,7 +224,7 @@ body.error-page .page-body.error-page-shell {
   min-width: 8.5rem;
   padding: 0.65rem 1.25rem;
   font-weight: 600;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }

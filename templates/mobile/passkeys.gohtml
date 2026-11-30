@@ -4,17 +4,7 @@
 <head>
     {{ template "mobile_shell_head" . }}
     <title>{{ t .T "mobile.passkeys.title" }} - BookStorage</title>
-    <style>
-        .mobile-passkeys-page { padding-bottom: 5.5rem; }
-        .mobile-passkeys-intro { color: var(--text-secondary); font-size: 0.92rem; line-height: 1.55; margin: 0 0 1.25rem; }
-        .mobile-passkeys-flash { font-size: 0.88rem; margin: 0 0 1rem; padding: 0.65rem 0.85rem; border-radius: 0.5rem; }
-        .mobile-passkeys-flash--ok { background: rgba(21, 128, 61, 0.12); color: #15803d; }
-        .mobile-passkeys-flash--err { background: rgba(220, 38, 38, 0.1); color: #dc2626; }
-        .mobile-passkey-item { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-top: 1px solid var(--border-subtle); }
-        .mobile-passkey-item:first-child { border-top: none; }
-        .mobile-passkey-meta { font-size: 0.8rem; color: var(--text-muted); display: block; margin-top: 0.2rem; }
-        .mobile-passkey-register { width: 100%; margin-top: 1rem; justify-content: center; display: inline-flex; align-items: center; gap: 0.5rem; }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/mobile-passkeys.css?v=1">
 </head>
 <body class="mobile-app-body">
     {{ template "mobile_topbar" . }}

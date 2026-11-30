@@ -9,6 +9,8 @@
   --hub-bd-soft: rgba(180, 83, 9, 0.14);
   --hub-library: #0f766e;
   --hub-library-soft: rgba(15, 118, 110, 0.14);
+  --hub-manga-phys: #be185d;
+  --hub-manga-phys-soft: rgba(190, 24, 93, 0.12);
   --hub-tools: #0284c7;
   --hub-tools-soft: rgba(2, 132, 199, 0.12);
   --hub-sites: #0d9488;
@@ -214,7 +216,7 @@
 /* Featured collections */
 .hub-tile--featured {
   padding: 1.45rem 1.35rem;
-  border-radius: 1.35rem;
+  border-radius: var(--radius-xl);
   min-height: 10.5rem;
   animation: hub-fade-up 0.55s ease both;
 }
@@ -245,7 +247,7 @@
   gap: 0.4rem;
   margin-top: 0.65rem;
   padding: 0.35rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   width: fit-content;
   font-weight: 700;
 }
@@ -350,6 +352,7 @@
 }
 
 .hub-tile--library .hub-tile-stat {
+  background: var(--hub-library-soft);
   color: var(--hub-library);
 }
 
@@ -361,17 +364,47 @@
   color: var(--hub-library);
 }
 
+.hub-tile--manga-phys {
+  border-color: rgba(190, 24, 93, 0.2);
+}
+
+.hub-tile--manga-phys .hub-tile-glow {
+  background: var(--hub-manga-phys);
+}
+
+.hub-tile--manga-phys .hub-tile-icon {
+  background: var(--hub-manga-phys-soft);
+}
+
+.hub-tile--manga-phys .hub-tile-stat {
+  background: var(--hub-manga-phys-soft);
+  color: var(--hub-manga-phys);
+}
+
+.hub-tile--manga-phys:hover {
+  border-color: rgba(190, 24, 93, 0.42);
+}
+
+.hub-tile--manga-phys:hover .hub-tile-go {
+  color: var(--hub-manga-phys);
+}
+
+[data-theme="dark"] .hub-page {
+  --hub-manga-phys: #f472b6;
+  --hub-manga-phys-soft: rgba(244, 114, 182, 0.16);
+}
+
 /* Compact utility tiles */
 .hub-tile--compact {
   padding: 1.05rem 1rem;
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   align-items: center;
 }
 
 .hub-tile--compact .hub-tile-icon {
   width: 2.65rem;
   height: 2.65rem;
-  border-radius: 0.8rem;
+  border-radius: var(--radius-md);
   font-size: 1.25rem;
 }
 
@@ -482,10 +515,53 @@
   align-items: flex-start;
   gap: 1rem;
   padding: 1.5rem;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-soft);
   text-decoration: none;
   color: inherit;
+}
+
+/* Refonte mobile : tuiles du hub plus compactes */
+@media (max-width: 720px) {
+  .hub-hero {
+    padding-top: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .hub-hero-title {
+    font-size: clamp(1.7rem, 7vw, 2.1rem);
+  }
+
+  .hub-tile--featured {
+    min-height: 0;
+    padding: 1rem 1.05rem;
+    gap: 0.85rem;
+  }
+
+  .hub-tile--featured .hub-tile-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-md);
+    font-size: 1.4rem;
+  }
+
+  .hub-tile--featured .hub-tile-title {
+    font-size: 1.08rem;
+  }
+
+  .hub-tile--featured .hub-tile-desc {
+    font-size: 0.85rem;
+    max-width: none;
+  }
+
+  .hub-tile-stat {
+    margin-top: 0.4rem;
+    padding: 0.2rem 0.6rem;
+  }
+
+  .hub-tile-stat-value {
+    font-size: 1rem;
+  }
 }

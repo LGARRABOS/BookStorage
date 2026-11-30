@@ -13,10 +13,91 @@
 </button>
 {{end}}
 
-{{define "nav_more_menu"}}
-<a href="/manga/suggestions">{{ t .T "nav.suggestions" }}</a>
-<a href="/manga/stats">{{ t .T "nav.stats" }}</a>
-<a href="/manga/users">{{ t .T "nav.readers" }}</a>
-<a href="/hub">{{ t .T "hub.nav.back" }}</a>
+{{/* Kept for older includes: the section links now live in app_topbar. */}}
+{{define "nav_more_menu"}}{{end}}
+
+{{/*
+  app_topbar — single desktop topbar for every logged-in page.
+  Left: logo + section switcher. Middle: links of the current section.
+  Right: language, theme and account menu. Active entries come from
+  .NavSection / .CurrentPath (set in baseData).
+*/}}
+{{define "nav_section_label"}}{{ $s := .NavSection }}{{ if eq $s "manga" }}<span aria-hidden="true">📚</span> {{ t .T "hub.section.manga" }}{{ else if eq $s "manga_phys" }}<span aria-hidden="true">📖</span> {{ t .T "hub.section.manga_phys" }}{{ else if eq $s "anime" }}<span aria-hidden="true">🎬</span> {{ t .T "hub.section.anime" }}{{ else if eq $s "bd" }}<span aria-hidden="true">📘</span> {{ t .T "hub.section.bd" }}{{ else if eq $s "library" }}<span aria-hidden="true">🗄️</span> {{ t .T "hub.section.library" }}{{ else if eq $s "tools" }}<span aria-hidden="true">🛠️</span> {{ t .T "nav.tools" }}{{ else if eq $s "profile" }}<span aria-hidden="true">👤</span> {{ t .T "nav.profile" }}{{ else if eq $s "admin" }}<span aria-hidden="true">🛡️</span> {{ t .T "nav.admin" }}{{ else }}<span aria-hidden="true">🏠</span> {{ t .T "hub.nav.back" }}{{ end }}{{end}}
+
+{{define "nav_section_links"}}{{ $p := .CurrentPath }}{{ $s := .NavSection }}
+            {{ if eq $s "manga" }}
+                <a href="/manga/dashboard" class="nav-section-link{{ if eq $p "/manga/dashboard" }} is-active{{ end }}"{{ if eq $p "/manga/dashboard" }} aria-current="page"{{ end }}>{{ t .T "nav.dashboard" }}</a>
+                <a href="/manga/suggestions" class="nav-section-link{{ if or (eq $p "/manga/suggestions") (eq $p "/manga/catalog") }} is-active{{ end }}"{{ if or (eq $p "/manga/suggestions") (eq $p "/manga/catalog") }} aria-current="page"{{ end }}>{{ t .T "nav.suggestions" }}</a>
+                <a href="/manga/stats" class="nav-section-link{{ if eq $p "/manga/stats" }} is-active{{ end }}"{{ if eq $p "/manga/stats" }} aria-current="page"{{ end }}>{{ t .T "nav.stats" }}</a>
+                <a href="/manga/users" class="nav-section-link{{ if hasPrefix $p "/manga/users" }} is-active{{ end }}"{{ if hasPrefix $p "/manga/users" }} aria-current="page"{{ end }}>{{ t .T "nav.readers" }}</a>
+                <a href="/manga/reading-sites" class="nav-section-link{{ if eq $p "/manga/reading-sites" }} is-active{{ end }}"{{ if eq $p "/manga/reading-sites" }} aria-current="page"{{ end }}>{{ t .T "nav.reading_sites" }}</a>
+            {{ else if eq $s "manga_phys" }}
+                <a href="/manga-phys/dashboard" class="nav-section-link{{ if eq $p "/manga-phys/dashboard" }} is-active{{ end }}"{{ if eq $p "/manga-phys/dashboard" }} aria-current="page"{{ end }}>{{ t .T "manga_phys.nav.dashboard" }}</a>
+            {{ else if eq $s "anime" }}
+                <a href="/anime/dashboard" class="nav-section-link{{ if eq $p "/anime/dashboard" }} is-active{{ end }}"{{ if eq $p "/anime/dashboard" }} aria-current="page"{{ end }}>{{ t .T "anime.nav.dashboard" }}</a>
+                <a href="/anime/catalog" class="nav-section-link{{ if eq $p "/anime/catalog" }} is-active{{ end }}"{{ if eq $p "/anime/catalog" }} aria-current="page"{{ end }}>{{ t .T "anime.nav.catalog" }}</a>
+            {{ else if eq $s "bd" }}
+                <a href="/bd/dashboard" class="nav-section-link{{ if eq $p "/bd/dashboard" }} is-active{{ end }}"{{ if eq $p "/bd/dashboard" }} aria-current="page"{{ end }}>{{ t .T "bd.nav.dashboard" }}</a>
+                <a href="/bd/catalog" class="nav-section-link{{ if eq $p "/bd/catalog" }} is-active{{ end }}"{{ if eq $p "/bd/catalog" }} aria-current="page"{{ end }}>{{ t .T "bd.nav.catalog" }}</a>
+            {{ else if eq $s "library" }}
+                <a href="/library/" class="nav-section-link{{ if or (eq $p "/library/") (eq $p "/library") (hasPrefix $p "/library/furniture/new") }} is-active{{ end }}"{{ if or (eq $p "/library/") (eq $p "/library") (hasPrefix $p "/library/furniture/new") }} aria-current="page"{{ end }}>{{ t .T "library.nav.home" }}</a>
+                <a href="/library/unassigned" class="nav-section-link{{ if eq $p "/library/unassigned" }} is-active{{ end }}"{{ if eq $p "/library/unassigned" }} aria-current="page"{{ end }}>{{ t .T "library.nav.unassigned" }}</a>
+                {{/* .Furniture must be a single row (never a slice — that 500s on .ID). */}}
+                {{ if .Furniture }}{{ with .Furniture }}{{ if gt .ID 0 }}
+                {{ $viewPath := printf "/library/furniture/%d" .ID }}{{ $editPath := printf "/library/furniture/%d/edit" .ID }}
+                <a href="{{ $viewPath }}" class="nav-section-link{{ if or (eq $p $viewPath) (eq $p $editPath) }} is-active{{ end }}"{{ if or (eq $p $viewPath) (eq $p $editPath) }} aria-current="page"{{ end }}>{{ t $.T "library.nav.view" }}</a>
+                {{ end }}{{ end }}{{ end }}
+            {{ end }}
 {{end}}
 
+{{define "app_topbar"}}
+{{ $p := .CurrentPath }}{{ $s := .NavSection }}
+<header class="topbar">
+    <div class="container nav-layout">
+        <a class="brand" href="/hub">{{ template "site_brand_inner" . }}</a>
+
+        <div class="nav-links nav-section-wrap">
+        <div class="nav-dropdown nav-section" data-nav-dropdown>
+            <button type="button" class="nav-dropdown-toggle nav-section-toggle" data-nav-dropdown-toggle aria-expanded="false" aria-haspopup="true" aria-controls="nav-section-panel" aria-label="{{ t .T "nav.sections" }}">
+                {{ template "nav_section_label" . }}<span class="nav-dropdown-caret" aria-hidden="true">▼</span>
+            </button>
+            <div class="nav-dropdown-panel nav-dropdown-panel--start" id="nav-section-panel" data-nav-dropdown-panel hidden role="menu">
+                <div class="nav-narrow-only">{{ template "nav_section_links" . }}<span class="nav-dropdown-sep" role="separator"></span></div>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "hub" }} is-active{{ end }}" href="/hub"><span aria-hidden="true">🏠</span> {{ t .T "hub.nav.back" }}</a>
+                <span class="nav-dropdown-sep" role="separator"></span>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "manga" }} is-active{{ end }}" href="/manga/dashboard"><span aria-hidden="true">📚</span> {{ t .T "hub.section.manga" }}</a>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "manga_phys" }} is-active{{ end }}" href="/manga-phys/dashboard"><span aria-hidden="true">📖</span> {{ t .T "hub.section.manga_phys" }}</a>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "anime" }} is-active{{ end }}" href="/anime/dashboard"><span aria-hidden="true">🎬</span> {{ t .T "hub.section.anime" }}</a>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "bd" }} is-active{{ end }}" href="/bd/dashboard"><span aria-hidden="true">📘</span> {{ t .T "hub.section.bd" }}</a>
+                <a role="menuitem" class="nav-dropdown-item{{ if eq $s "library" }} is-active{{ end }}" href="/library/"><span aria-hidden="true">🗄️</span> {{ t .T "hub.section.library" }}</a>
+            </div>
+        </div>
+        </div>
+
+        <nav class="nav-links nav-links--section" aria-label="{{ t .T "nav.quick" }}">
+            {{ template "nav_section_links" . }}
+        </nav>
+
+        <div class="nav-links nav-actions">
+            {{ if eq $s "manga" }}<a class="nav-add" href="/manga/add_work"><span aria-hidden="true">+</span> {{ t .T "nav.add" }}</a>
+            {{ else if eq $s "manga_phys" }}<a class="nav-add" href="/manga-phys/add_work"><span aria-hidden="true">+</span> {{ t .T "nav.add" }}</a>
+            {{ else if eq $s "anime" }}<a class="nav-add" href="/anime/add_work"><span aria-hidden="true">+</span> {{ t .T "nav.add" }}</a>
+            {{ else if eq $s "bd" }}<a class="nav-add" href="/bd/add_work"><span aria-hidden="true">+</span> {{ t .T "nav.add" }}</a>
+            {{ end }}
+            {{ template "nav_settings_dropdown" . }}
+            <div class="nav-dropdown" data-nav-dropdown>
+                <button type="button" class="nav-dropdown-toggle nav-dropdown-toggle--icon nav-account-toggle" data-nav-dropdown-toggle aria-expanded="false" aria-haspopup="true" aria-controls="nav-account-panel" aria-label="{{ t .T "nav.account" }}">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                </button>
+                <div class="nav-dropdown-panel" id="nav-account-panel" data-nav-dropdown-panel hidden role="menu">
+                    <a role="menuitem" class="nav-dropdown-item{{ if eq $s "profile" }} is-active{{ end }}" href="/profile"><span aria-hidden="true">👤</span> {{ t .T "nav.profile" }}</a>
+                    <a role="menuitem" class="nav-dropdown-item{{ if eq $s "tools" }} is-active{{ end }}" href="/tools"><span aria-hidden="true">🛠️</span> {{ t .T "nav.tools" }}</a>
+                    {{ if .IsAdmin }}<a role="menuitem" class="nav-dropdown-item{{ if eq $s "admin" }} is-active{{ end }}" href="/admin/accounts"><span aria-hidden="true">🛡️</span> {{ t .T "nav.admin" }}</a>{{ end }}
+                    <span class="nav-dropdown-sep" role="separator"></span>
+                    <a role="menuitem" class="nav-dropdown-item nav-dropdown-item--danger" href="/logout">{{ t .T "nav.logout" }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+{{end}}

@@ -58,7 +58,7 @@ func TestSuggestionsTemplate_separatesAudiences(t *testing.T) {
 		"fmtProbeTime":    func(s sql.NullString) string { return "" },
 	}
 	stubs := `{{define "site_head_icons"}}{{end}}{{define "site_brand_dashboard"}}{{end}}` +
-		`{{define "nav_more_menu"}}{{end}}{{define "nav_settings_dropdown"}}{{end}}` +
+		`{{define "nav_more_menu"}}{{end}}{{define "nav_settings_dropdown"}}{{end}}{{define "app_topbar"}}{{end}}` +
 		`{{define "mobile_shell_head"}}{{end}}{{define "mobile_topbar"}}{{end}}` +
 		`{{define "mobile_settings_sheet"}}{{end}}{{define "mobile_install_banner"}}{{end}}` +
 		`{{define "mobile_bottom_nav"}}{{end}}{{define "mobile_shell_scripts"}}{{end}}`

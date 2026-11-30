@@ -10,20 +10,7 @@
     <link rel="stylesheet" href="/static/css/mobile.css">
     <link rel="stylesheet" href="/static/css/admin.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .jobs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin: 1.25rem 0; }
-        .jobs-kpi { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 0.85rem; padding: 0.9rem 1rem; }
-        .jobs-kpi-label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.25rem; }
-        .jobs-kpi-value { font-size: 1.35rem; font-weight: 700; color: var(--text-primary); }
-        .jobs-status { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
-        .jobs-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #94a3b8; }
-        .jobs-dot--on { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); }
-        .jobs-dot--warn { background: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2); }
-        .jobs-meta { color: var(--text-muted); font-size: 0.9rem; line-height: 1.55; }
-        .jobs-actions { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-        .jobs-block { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid var(--border-subtle); }
-        .jobs-block:first-of-type { border-top: none; padding-top: 0; margin-top: 1.5rem; }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/admin-jobs.css?v=1">
 </head>
 <body>
     {{ template "hub_topbar" . }}

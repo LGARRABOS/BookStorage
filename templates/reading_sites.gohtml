@@ -10,76 +10,11 @@
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .sites-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
-        .sites-header h1 { font-size: 1.5rem; margin: 0; }
-        .sites-legend { display: flex; gap: 1rem; font-size: 0.85rem; color: var(--text-muted); align-items: center; flex-wrap: wrap; }
-        .legend-item { display: flex; align-items: center; gap: 0.35rem; }
-        .site-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-        .site-dot--up { background: #22c55e; }
-        .site-dot--down { background: #ef4444; }
-        .site-dot--degraded { background: #f59e0b; }
-        .site-dot--unknown { background: #94a3b8; }
-        .sites-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 1rem; overflow: hidden; margin-bottom: 1.5rem; }
-        .sites-table th, .sites-table td { padding: 0.85rem 1rem; text-align: left; }
-        .sites-table th { background: var(--input-bg); font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle); }
-        .sites-table td { border-bottom: 1px solid var(--border-subtle); font-size: 0.9rem; }
-        .sites-table tr:last-child td { border-bottom: none; }
-        .sites-table .site-url { color: var(--text-muted); font-size: 0.85rem; word-break: break-all; }
-        .sites-table .site-url a { color: var(--primary); text-decoration: none; }
-        .sites-table .site-url a:hover { text-decoration: underline; }
-        .site-status-cell { display: flex; align-items: center; gap: 0.5rem; }
-        .site-probe-detail { font-size: 0.8rem; color: var(--text-muted); }
-        .site-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: nowrap; }
-        .site-actions form { margin: 0; padding: 0; display: flex; }
-        .site-actions .btn-sm, .site-actions .btn-detail { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; border-radius: 0.5rem; box-sizing: border-box; }
-        .btn-detail { cursor: pointer; background: var(--input-bg); border: 1px solid var(--border-subtle); color: var(--text-secondary); }
-        .btn-detail:hover { background: var(--primary-muted); border-color: var(--primary); }
-        .detail-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center; }
-        .detail-modal-overlay.open { display: flex; }
-        .detail-modal { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 1rem; padding: 1.5rem; max-width: 500px; width: 90%; box-shadow: 0 25px 50px rgba(0,0,0,0.25); }
-        .detail-modal h3 { margin: 0 0 1rem 0; font-size: 1.1rem; }
-        .detail-modal table { width: 100%; font-size: 0.9rem; }
-        .detail-modal table td { padding: 0.4rem 0.5rem; vertical-align: top; }
-        .detail-modal table td:first-child { font-weight: 600; white-space: nowrap; color: var(--text-secondary); width: 35%; }
-        .detail-modal .btn-close-modal { margin-top: 1rem; }
-        .add-site-card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 1rem; padding: 1.25rem; margin-bottom: 1.5rem; }
-        .add-site-card h2 { font-size: 1.1rem; margin: 0 0 1rem 0; }
-        .add-site-form { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
-        .add-site-form .form-group { flex: 1; min-width: 180px; }
-        .add-site-form .form-group label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.35rem; color: var(--text-secondary); }
-        .add-site-form .form-group input { width: 100%; padding: 0.6rem 0.85rem; border: 1px solid var(--border-subtle); border-radius: 0.6rem; font-size: 0.9rem; background: var(--background); }
-        .add-site-form .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
-        .empty-sites { text-align: center; padding: 3rem 2rem; background: var(--surface); border-radius: 1rem; border: 2px dashed var(--border-subtle); }
-        .empty-sites p { color: var(--text-muted); margin: 0.5rem 0; }
-        .flash-msg { background: var(--primary-muted); padding: 0.75rem 1rem; border-radius: 0.75rem; margin-bottom: 1rem; font-size: 0.9rem; }
-        .flash-msg--error { background: rgba(239, 68, 68, 0.1); color: #dc2626; }
-        [data-theme="dark"] .sites-table { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .sites-table th { background: rgba(15, 23, 42, 0.5); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .sites-table td { border-color: rgba(100, 116, 139, 0.2); }
-        [data-theme="dark"] .add-site-card { background: rgba(51, 65, 85, 0.6); border-color: rgba(100, 116, 139, 0.3); }
-        [data-theme="dark"] .add-site-form .form-group input { background: rgba(15, 23, 42, 0.5); border-color: rgba(100, 116, 139, 0.4); color: #e2e8f0; }
-        [data-theme="dark"] .empty-sites { background: rgba(51, 65, 85, 0.4); border-color: rgba(100, 116, 139, 0.3); }
-        .issues-banner { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); color: #b91c1c; padding: 0.65rem 1rem; border-radius: 0.75rem; margin-bottom: 1rem; font-size: 0.88rem; }
-        tr.site-row--issue { background: rgba(239, 68, 68, 0.06); }
-        tr.site-row--issue.site-row--flash { animation: site-issue-flash 1.2s ease; }
-        @keyframes site-issue-flash { 0%, 100% { background: rgba(239, 68, 68, 0.06); } 50% { background: rgba(239, 68, 68, 0.18); } }
-        [data-theme="dark"] .issues-banner { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
-        [data-theme="dark"] tr.site-row--issue { background: rgba(239, 68, 68, 0.12); }
-    </style>
+    <link rel="stylesheet" href="/static/css/pages/reading-sites.css?v=1">
 </head>
 <body>
     {{ if not .IsMobileView }}
-    <header class="topbar">
-        <div class="container nav-layout">
-            {{template "site_brand_dashboard" .}}
-            <nav class="nav-links">
-                <a href="/manga/dashboard">{{ t .T "nav.dashboard" }}</a>
-                {{template "nav_more_menu" .}}
-                {{template "nav_settings_dropdown" .}}
-            </nav>
-        </div>
-    </header>
+    {{ template "app_topbar" . }}
     {{ end }}
 
     <main class="page-body{{ if .IsMobileView }} mobile-page{{ end }}">
