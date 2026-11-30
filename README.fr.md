@@ -18,6 +18,7 @@ BookStorage est une application web **auto-hébergée** pour centraliser et suiv
 
 - Bibliothèque multi-formats (romans, mangas, webtoons, light novels…)
 - Notes, statistiques, bibliothèques publiques
+- Bibliothèque physique : meubles en 3D, emplacement de chaque tome, création possible à partir d'une photo
 - Mode sombre, interface multilingue (FR/EN/DE/ES/IT/PT), PWA installable
 - PWA mobile avec tableau de bord simplifié et chapitres +/-
 - Export/import (CSV, JSON) + import MyAnimeList et AniList

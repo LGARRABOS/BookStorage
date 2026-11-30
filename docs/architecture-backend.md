@@ -15,6 +15,7 @@ internal/
   mail/                   → envoi email (reset password)
   oauthgoogle/            → OAuth Google
   recommend/              → recommandations
+  vision/                 → analyse de photos de bibliothèque (Claude API ou Ollama)
 ```
 
 Dépendances typiques : `server` → `catalog` + `database` + `config`.  
@@ -78,9 +79,26 @@ handlers_<module>_*.go
 import_export_<module>*.go
 ```
 
+## Bibliothèque physique
+
+Meubles, étagères et rangements des tomes physiques (manga papier et BD).
+
+| Fichier | Rôle |
+|---------|------|
+| `paths_library.go` / `routes_library.go` | URLs et routes HTML |
+| `handlers_library.go` | Pages (accueil, meuble, configuration, non rangés) |
+| `handlers_library_api.go` | API JSON des rangements (`/api/library/...`) |
+| `library_row.go` | Types ligne DB |
+| `library_scan.go` | Scan par photo : appel à `internal/vision`, rapprochement des titres, création du meuble |
+
+Côté front : `static/js/library-grid.js` / `library-edit.js` (pages), `library-scene.js` (vue 3D, module ES chargé à la demande, repli sur la vue CSS) et `library-scan.js` (scan par photo).
+three.js est embarqué dans `static/lib/three/` (pas de CDN, compatible avec la CSP `script-src 'self'`).
+
+`internal/vision` expose une interface `Analyzer` avec deux implémentations (`anthropic.go`, `ollama.go`) choisies par `BOOKSTORAGE_VISION_PROVIDER`. Les tests du serveur injectent un faux analyseur via `visionOverride`.
+
 ## Hors package `server`
 
-- Clients HTTP externes → `internal/catalog/`
+- Clients HTTP externes → `internal/catalog/` (modèles de vision → `internal/vision/`)
 - DDL / migrations → `internal/database/`
 - Variables d’environnement → `internal/config/`
 
