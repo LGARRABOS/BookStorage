@@ -146,7 +146,7 @@
 
     window.initBSDatePickers = function(container){
         var root = container || document;
-        var form = root.querySelector('.edit-work-form') || root.closest('.edit-work-form');
+        var form = root.querySelector('.edit-work-form') || (root.closest ? root.closest('.edit-work-form') : null);
         var clearLabel = (form && form.getAttribute('data-bsdp-clear')) || 'Clear';
         var todayLabel = (form && form.getAttribute('data-bsdp-today')) || 'Today';
         root.querySelectorAll('.bsdp-wrap').forEach(function(w){ initPicker(w, clearLabel, todayLabel); });
