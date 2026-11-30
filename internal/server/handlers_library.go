@@ -40,6 +40,7 @@ func (a *App) HandleLibraryHome(w http.ResponseWriter, r *http.Request) {
 		"FurnitureList":     furniture,
 		"SearchQ":           q,
 		"SearchResults":     searchResults,
+		"ScanEnabled":       a.libraryScanEnabled(),
 		"MobileTopbarTitle": i18n.T(lang)["library.title"],
 	}))
 }

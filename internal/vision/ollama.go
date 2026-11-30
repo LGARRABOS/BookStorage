@@ -1,0 +1,113 @@
+package vision
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// DefaultOllamaModel is used when BOOKSTORAGE_VISION_MODEL is empty.
+const DefaultOllamaModel = "qwen2.5vl:7b"
+
+// DefaultOllamaURL is used when BOOKSTORAGE_OLLAMA_URL is empty.
+const DefaultOllamaURL = "http://127.0.0.1:11434"
+
+type ollamaAnalyzer struct {
+	baseURL string
+	model   string
+	http    *http.Client
+}
+
+func newOllama(cfg Config) *ollamaAnalyzer {
+	base := strings.TrimRight(strings.TrimSpace(cfg.OllamaURL), "/")
+	if base == "" {
+		base = DefaultOllamaURL
+	}
+	model := strings.TrimSpace(cfg.Model)
+	if model == "" {
+		model = DefaultOllamaModel
+	}
+	// Local models can be slow on CPU: allow a generous timeout.
+	return &ollamaAnalyzer{baseURL: base, model: model, http: &http.Client{Timeout: 8 * time.Minute}}
+}
+
+func (o *ollamaAnalyzer) Name() string { return "ollama" }
+
+type ollamaMessage struct {
+	Role    string   `json:"role"`
+	Content string   `json:"content"`
+	Images  []string `json:"images,omitempty"`
+}
+
+type ollamaChatRequest struct {
+	Model    string          `json:"model"`
+	Messages []ollamaMessage `json:"messages"`
+	Stream   bool            `json:"stream"`
+	Format   map[string]any  `json:"format"`
+	Options  map[string]any  `json:"options,omitempty"`
+}
+
+type ollamaChatResponse struct {
+	Message struct {
+		Content string `json:"content"`
+	} `json:"message"`
+	Error string `json:"error"`
+}
+
+func (o *ollamaAnalyzer) Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error) {
+	if len(images) == 0 {
+		return nil, errors.New("vision: no image")
+	}
+	if len(images) > MaxImages {
+		images = images[:MaxImages]
+	}
+	enc := make([]string, 0, len(images))
+	for _, img := range images {
+		enc = append(enc, base64.StdEncoding.EncodeToString(img.Data))
+	}
+	body, err := json.Marshal(ollamaChatRequest{
+		Model: o.model,
+		Messages: []ollamaMessage{{
+			Role:    "user",
+			Content: buildPrompt(len(images), hints) + "\n\nAnswer with the JSON object only.",
+			Images:  enc,
+		}},
+		Stream:  false,
+		Format:  scanSchema(),
+		Options: map[string]any{"temperature": 0},
+	})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.baseURL+"/api/chat", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := o.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("vision: ollama unreachable at %s: %w", o.baseURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, fmt.Errorf("vision: ollama read: %w", err)
+	}
+	var out ollamaChatResponse
+	_ = json.Unmarshal(data, &out)
+	if resp.StatusCode != http.StatusOK {
+		msg := strings.TrimSpace(out.Error)
+		if msg == "" {
+			msg = http.StatusText(resp.StatusCode)
+		}
+		return nil, fmt.Errorf("vision: ollama error %d: %s", resp.StatusCode, msg)
+	}
+	return decodeScan(out.Message.Content)
+}

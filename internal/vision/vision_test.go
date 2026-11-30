@@ -1,0 +1,150 @@
+package vision
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+)
+
+func TestNewProviders(t *testing.T) {
+	if _, err := New(Config{}); !errors.Is(err, ErrDisabled) {
+		t.Fatalf("empty provider: err=%v, want ErrDisabled", err)
+	}
+	if _, err := New(Config{Provider: "anthropic"}); err == nil {
+		t.Fatal("anthropic without key should fail")
+	}
+	if _, err := New(Config{Provider: "nope"}); err == nil {
+		t.Fatal("unknown provider should fail")
+	}
+	an, err := New(Config{Provider: "Claude", AnthropicAPIKey: "k"})
+	if err != nil || an.Name() != "anthropic" {
+		t.Fatalf("claude alias: %v %v", an, err)
+	}
+	an, err = New(Config{Provider: "ollama"})
+	if err != nil || an.Name() != "ollama" {
+		t.Fatalf("ollama: %v %v", an, err)
+	}
+}
+
+func TestDecodeScanNormalizes(t *testing.T) {
+	raw := "```json\n" + `{"rows":[{"cases":[]},{"cases":[{"books":[{"title":"  One Piece ","volume":-3,"confidence":"sure"}]}]}],"notes":" ok "}` + "\n```"
+	s, err := decodeScan(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Rows) != 2 || len(s.Rows[0].Cases) != 1 || s.Rows[0].Cases[0].Books == nil {
+		t.Fatalf("empty row should get one empty case: %+v", s.Rows[0])
+	}
+	b := s.Rows[1].Cases[0].Books[0]
+	if b.Title != "One Piece" || b.Volume != 0 || b.Confidence != ConfidenceLow || s.Notes != "ok" {
+		t.Fatalf("not normalized: %+v notes=%q", b, s.Notes)
+	}
+	if _, err := decodeScan("  "); err == nil {
+		t.Fatal("empty answer should fail")
+	}
+	if _, err := decodeScan("not json"); err == nil {
+		t.Fatal("invalid JSON should fail")
+	}
+}
+
+func TestBuildPromptHints(t *testing.T) {
+	p := buildPrompt(2, Hints{KnownTitles: []string{"Naruto", "naruto", "Blacksad"}})
+	if !strings.Contains(p, "Naruto") || !strings.Contains(p, "Blacksad") {
+		t.Fatalf("known titles missing from prompt")
+	}
+}
+
+const sampleScan = `{"rows":[{"cases":[{"books":[{"title":"Naruto","volume":3,"confidence":"high"}]}]}],"notes":""}`
+
+func TestOllamaAnalyze(t *testing.T) {
+	var got ollamaChatRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/chat" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]any{"role": "assistant", "content": sampleScan}})
+	}))
+	defer srv.Close()
+
+	an := newOllama(Config{OllamaURL: srv.URL + "/", Model: "test-vl"})
+	s, err := an.Analyze(context.Background(), []Image{{MediaType: "image/jpeg", Data: []byte("img")}}, Hints{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "test-vl" || got.Stream || got.Format == nil || len(got.Messages) != 1 || len(got.Messages[0].Images) != 1 {
+		t.Fatalf("unexpected request: %+v", got)
+	}
+	if s.Rows[0].Cases[0].Books[0].Title != "Naruto" {
+		t.Fatalf("scan=%+v", s)
+	}
+}
+
+func TestOllamaError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = io.WriteString(w, `{"error":"model not found"}`)
+	}))
+	defer srv.Close()
+	_, err := newOllama(Config{OllamaURL: srv.URL}).Analyze(context.Background(), []Image{{Data: []byte("x")}}, Hints{})
+	if err == nil || !strings.Contains(err.Error(), "model not found") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func anthropicServer(t *testing.T, stopReason string, captured *map[string]any) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/v1/messages") {
+			http.NotFound(w, r)
+			return
+		}
+		if captured != nil {
+			_ = json.NewDecoder(r.Body).Decode(captured)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+			"content":     []any{map[string]any{"type": "text", "text": sampleScan}},
+			"stop_reason": stopReason,
+			"usage":       map[string]any{"input_tokens": 1, "output_tokens": 1},
+		})
+	}))
+}
+
+func TestAnthropicAnalyze(t *testing.T) {
+	var body map[string]any
+	srv := anthropicServer(t, "end_turn", &body)
+	defer srv.Close()
+	an := newAnthropic(Config{AnthropicAPIKey: "test"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	s, err := an.Analyze(context.Background(), []Image{{MediaType: "image/png", Data: []byte("img")}}, Hints{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Rows[0].Cases[0].Books[0].Volume != 3 {
+		t.Fatalf("scan=%+v", s)
+	}
+	if body["model"] != DefaultAnthropicModel {
+		t.Fatalf("model=%v", body["model"])
+	}
+	if _, ok := body["output_config"]; !ok {
+		t.Fatal("output_config (structured output) missing")
+	}
+}
+
+func TestAnthropicRefusal(t *testing.T) {
+	srv := anthropicServer(t, "refusal", nil)
+	defer srv.Close()
+	an := newAnthropic(Config{AnthropicAPIKey: "test"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	if _, err := an.Analyze(context.Background(), []Image{{MediaType: "image/png", Data: []byte("img")}}, Hints{}); err == nil {
+		t.Fatal("refusal should be an error")
+	}
+}

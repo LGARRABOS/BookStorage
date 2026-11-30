@@ -180,6 +180,10 @@ func Load(rootPath string) (*Settings, error) {
 		RequireAccountValidation: envBoolOr("BOOKSTORAGE_REQUIRE_ACCOUNT_VALIDATION", true),
 		TranslateURL:             strings.TrimSpace(os.Getenv("BOOKSTORAGE_TRANSLATE_URL")),
 		TranslateAPIKey:          strings.TrimSpace(os.Getenv("BOOKSTORAGE_TRANSLATE_API_KEY")),
+		VisionProvider:           strings.ToLower(strings.TrimSpace(os.Getenv("BOOKSTORAGE_VISION_PROVIDER"))),
+		VisionModel:              strings.TrimSpace(os.Getenv("BOOKSTORAGE_VISION_MODEL")),
+		AnthropicAPIKey:          firstNonEmptyEnv("BOOKSTORAGE_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+		OllamaURL:                strings.TrimRight(strings.TrimSpace(os.Getenv("BOOKSTORAGE_OLLAMA_URL")), "/"),
 		MetricsToken:             strings.TrimSpace(os.Getenv("BOOKSTORAGE_METRICS_TOKEN")),
 		TrustProxy:               envBoolOr("BOOKSTORAGE_TRUST_PROXY", false),
 		PublicOrigin:             publicOrigin,
@@ -237,6 +241,16 @@ func detectTimezoneFromSystem() string {
 			if _, err := time.LoadLocation(tz); err == nil {
 				return tz
 			}
+		}
+	}
+	return ""
+}
+
+// firstNonEmptyEnv returns the first non-empty (trimmed) value among the given environment variables.
+func firstNonEmptyEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
 		}
 	}
 	return ""

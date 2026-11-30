@@ -1,0 +1,134 @@
+{{ define "library_scan" }}
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1419">
+    {{ template "site_head_icons" . }}
+    <title>{{ t .T "library.scan.title" }} - BookStorage</title>
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/mobile.css">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=12">
+    <script src="/static/js/appearance-init.js"></script>
+</head>
+<body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
+    {{ template "library_topbar" . }}
+    <main class="page-body library-iso-page{{ if .IsMobileView }} mobile-page{{ end }}">
+        <div class="library-scan-page"
+             id="library-scan-root"
+             data-provider="{{ .ScanProvider }}"
+             data-max-photos="{{ .ScanMaxPhotos }}"
+             data-i18n="{{ toJSON .ScanI18n }}">
+
+            <header class="library-iso-header library-scan-head">
+                <div>
+                    <h1>📷 {{ t .T "library.scan.title" }}</h1>
+                    <p>{{ t .T "library.scan.subtitle" }}</p>
+                </div>
+                <div class="library-iso-header-actions">
+                    <a href="/library/" class="btn btn-secondary">← {{ t .T "common.back" }}</a>
+                </div>
+            </header>
+
+            {{ if not .ScanEnabled }}
+            <section class="form-card library-scan-disabled">
+                <h2>{{ t .T "library.scan.disabled_title" }}</h2>
+                <p>{{ t .T "library.scan.disabled_body" }}</p>
+<pre class="library-scan-env"># Claude (Anthropic)
+BOOKSTORAGE_VISION_PROVIDER=anthropic
+BOOKSTORAGE_ANTHROPIC_API_KEY=sk-ant-...
+
+# {{ t .T "library.scan.disabled_or" }} Ollama
+BOOKSTORAGE_VISION_PROVIDER=ollama
+BOOKSTORAGE_OLLAMA_URL=http://127.0.0.1:11434
+BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
+            </section>
+            {{ else }}
+
+            <div class="form-alert form-alert--error" id="scan-error" hidden></div>
+
+            <!-- Step 1: photos -->
+            <section class="form-card library-scan-upload" id="scan-step-upload">
+                <label class="library-scan-drop" for="scan-photos">
+                    <input type="file" id="scan-photos" accept="image/*" multiple hidden>
+                    <span class="library-scan-drop-icon" aria-hidden="true">📷</span>
+                    <strong>{{ t .T "library.scan.photos_pick" }}</strong>
+                    <span>{{ t .T "library.scan.tip_max" }}</span>
+                </label>
+                <ul class="library-scan-thumbs" id="scan-thumbs"></ul>
+
+                <ul class="library-scan-tips">
+                    <li>{{ t .T "library.scan.tip_front" }}</li>
+                    <li>{{ t .T "library.scan.tip_rows" }}</li>
+                    <li>{{ t .T "library.scan.tip_collection" }}</li>
+                </ul>
+
+                <div class="library-scan-actions">
+                    <p class="library-scan-provider">
+                        {{ if eq .ScanProvider "anthropic" }}{{ t .T "library.scan.provider_anthropic" }}{{ else }}{{ t .T "library.scan.provider_ollama" }}{{ end }}
+                    </p>
+                    <button type="button" class="btn btn-primary" id="scan-analyze" disabled>{{ t .T "library.scan.analyze" }}</button>
+                </div>
+            </section>
+
+            <!-- Step 2: analysis running -->
+            <section class="form-card library-scan-loading" id="scan-step-loading" hidden>
+                <span class="library-scan-spinner" aria-hidden="true"></span>
+                <p>{{ t .T "library.scan.loading" }}</p>
+            </section>
+
+            <!-- Step 3: review -->
+            <section class="library-scan-review" id="scan-step-review" hidden>
+                <div class="library-scan-review-main">
+                    <div class="library-iso-stage-wrap">
+                        <div class="library-iso-tools">
+                            <div class="library-iso-zoom">
+                                <button type="button" id="scan-zoom-in" title="+">+</button>
+                                <button type="button" id="scan-zoom-out" title="−">−</button>
+                                <button type="button" id="scan-view-reset" title="{{ t .T "library.iso.reset_view" }}">⟲</button>
+                            </div>
+                        </div>
+                        <div class="library-iso-stage" id="scan-stage"></div>
+                    </div>
+                </div>
+                <aside class="library-iso-panel library-scan-panel">
+                    <header class="library-scan-panel-head">
+                        <h2>{{ t .T "library.scan.review_title" }}</h2>
+                        <p id="scan-summary"></p>
+                        <p class="library-scan-hint">{{ t .T "library.scan.review_hint" }}</p>
+                        <p class="library-scan-notes" id="scan-notes" hidden></p>
+                    </header>
+                    <div class="library-scan-list" id="scan-list"></div>
+                    <div class="library-scan-fields">
+                        <div class="form-group">
+                            <label for="scan-name">{{ t .T "library.field.name" }} <span class="required">*</span></label>
+                            <input id="scan-name" maxlength="120" autocomplete="off" placeholder="Kallax">
+                        </div>
+                        <div class="form-group">
+                            <label for="scan-room">{{ t .T "library.field.room" }}</label>
+                            <input id="scan-room" maxlength="120" autocomplete="off" placeholder="{{ t .T "library.field.room_ph" }}">
+                        </div>
+                    </div>
+
+                    <footer class="library-scan-panel-foot">
+                        <button type="button" class="btn btn-secondary" id="scan-restart">{{ t .T "library.scan.restart" }}</button>
+                        <button type="button" class="btn btn-primary" id="scan-create">{{ t .T "library.scan.create" }}</button>
+                    </footer>
+                </aside>
+            </section>
+            {{ end }}
+        </div>
+    </main>
+    {{ if not .IsMobileView }}<footer class="page-footer"><div class="container"><p>BookStorage</p></div></footer>{{ end }}
+    {{ if .IsMobileView }}
+    {{ template "mobile_settings_sheet" . }}
+    {{ template "mobile_bottom_nav" . }}
+    {{ template "mobile_shell_scripts" . }}
+    {{ else }}
+    <script src="/static/js/appearance.js"></script>
+    {{ end }}
+    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=1"></script>{{ end }}
+</body>
+</html>
+{{ end }}

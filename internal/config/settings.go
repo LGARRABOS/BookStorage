@@ -34,6 +34,14 @@ type Settings struct {
 	// TranslateURL is a LibreTranslate-compatible API base URL (no trailing slash), e.g. https://libretranslate.com — empty disables auto-translation.
 	TranslateURL    string
 	TranslateAPIKey string
+	// VisionProvider enables photo analysis of physical bookcases: "anthropic", "ollama", or empty (disabled).
+	VisionProvider string
+	// VisionModel overrides the provider's default model (claude-opus-5-5 / qwen2.5vl:7b).
+	VisionModel string
+	// AnthropicAPIKey is used when VisionProvider is "anthropic".
+	AnthropicAPIKey string
+	// OllamaURL is the Ollama base URL used when VisionProvider is "ollama" (default http://127.0.0.1:11434).
+	OllamaURL string
 	// MetricsToken, if non-empty, protects GET /metrics (Authorization: Bearer only). If empty, /metrics is only reachable from loopback clients.
 	MetricsToken string
 	// TrustProxy uses X-Forwarded-For as client IP for rate limiting when true (set behind a trusted reverse proxy).

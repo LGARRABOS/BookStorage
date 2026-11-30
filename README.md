@@ -61,6 +61,20 @@ Post-install: rotate the superadmin password if needed, enable HSTS, run `./scri
 
 **Git history (`database.db`)** — if `database.db` was ever committed, purging it from history is a **manual operator action** (e.g. `git filter-repo` or BFG). Do not rewrite history from CI or install scripts; rotate secrets and restrict file permissions (`chmod 600`) on deployed hosts instead.
 
+
+### Bookcase photo scan (optional)
+
+The physical library can create a piece of furniture from photos of a bookcase: a vision model reads the spines, BookStorage matches them with your collection, and you review the result in 3D before anything is saved. It is off until a provider is set.
+
+| Variable | Description |
+|----------|-------------|
+| `BOOKSTORAGE_VISION_PROVIDER` | `anthropic` (Claude API) or `ollama` (local model). Empty = disabled |
+| `BOOKSTORAGE_ANTHROPIC_API_KEY` | API key for `anthropic` (falls back to `ANTHROPIC_API_KEY`) |
+| `BOOKSTORAGE_OLLAMA_URL` | Ollama server, default `http://127.0.0.1:11434` |
+| `BOOKSTORAGE_VISION_MODEL` | Model override. Defaults: `claude-opus-5-5` / `qwen2.5vl:7b` |
+
+With `anthropic`, photos are sent to the Anthropic API. With `ollama`, they never leave your network.
+
 ---
 
 ## Documentation

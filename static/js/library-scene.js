@@ -619,7 +619,7 @@ export function createLibraryScene(container, options) {
     const vfov = (camera.fov * Math.PI) / 180;
     const distH = H / 2 / Math.tan(vfov / 2);
     const distW = W / 2 / (Math.tan(vfov / 2) * aspect);
-    fitDistance = Math.max(distH, distW) * 1.04 + DEPTH / 2;
+    fitDistance = Math.max(distH, distW) * 1.1 + DEPTH / 2;
 
     const target = new THREE.Vector3(0, H / 2, 0);
     controls.minDistance = Math.max(30, fitDistance * 0.22);

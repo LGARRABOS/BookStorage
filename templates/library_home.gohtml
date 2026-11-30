@@ -9,7 +9,7 @@
     <title>{{ t .T "library.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=11">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=12">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-list-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -21,8 +21,18 @@
                     <h1>🗄️ {{ t .T "library.title" }}</h1>
                     <p>{{ t .T "library.subtitle" }}</p>
                 </div>
-                <a href="/library/furniture/new" class="btn btn-primary">+ {{ t .T "library.furniture.new" }}</a>
+                <div class="library-home-actions">
+                    {{ if .ScanEnabled }}<a href="/library/scan" class="btn btn-secondary">{{ t .T "library.scan.button" }}</a>{{ end }}
+                    <a href="/library/furniture/new" class="btn btn-primary">+ {{ t .T "library.furniture.new" }}</a>
+                </div>
             </div>
+
+            {{ if and .ScanEnabled .IsMobileView }}
+            <a class="library-scan-cta" href="/library/scan">
+                <span aria-hidden="true">📷</span>
+                <span><strong>{{ t .T "library.scan.title" }}</strong><small>{{ t .T "library.scan.cta_hint" }}</small></span>
+            </a>
+            {{ end }}
 
             <form class="library-search" method="get" action="/library/">
                 <label for="library-q">{{ t .T "library.search.label" }}</label>

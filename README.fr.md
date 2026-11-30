@@ -59,6 +59,20 @@ bsctl start
 
 Checklist post-install : changer le mot de passe superadmin si besoin, activer HSTS, lancer `./scripts/ci/security_smoke.sh` contre l’instance.
 
+
+### Scan de bibliothèque par photo (optionnel)
+
+La bibliothèque physique peut créer un meuble à partir de photos : un modèle de vision lit les tranches, BookStorage les rapproche de votre collection, et vous validez le résultat en 3D avant tout enregistrement. Désactivé tant qu'aucun fournisseur n'est configuré.
+
+| Variable | Description |
+|----------|-------------|
+| `BOOKSTORAGE_VISION_PROVIDER` | `anthropic` (API Claude) ou `ollama` (modèle local). Vide = désactivé |
+| `BOOKSTORAGE_ANTHROPIC_API_KEY` | Clé API pour `anthropic` (sinon `ANTHROPIC_API_KEY`) |
+| `BOOKSTORAGE_OLLAMA_URL` | Serveur Ollama, par défaut `http://127.0.0.1:11434` |
+| `BOOKSTORAGE_VISION_MODEL` | Modèle à utiliser. Par défaut : `claude-opus-5-5` / `qwen2.5vl:7b` |
+
+Avec `anthropic`, les photos sont envoyées à l'API Anthropic. Avec `ollama`, elles ne quittent pas votre réseau.
+
 ---
 
 ## Documentation

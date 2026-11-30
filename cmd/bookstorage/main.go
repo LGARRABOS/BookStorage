@@ -50,6 +50,10 @@ ENVIRONMENT VARIABLES
     BOOKSTORAGE_GOOGLE_CLIENT_ID      Google OAuth 2.0 Web client ID (optional; with secret and public origin enables Sign in with Google)
     BOOKSTORAGE_GOOGLE_CLIENT_SECRET  Google OAuth client secret
     BOOKSTORAGE_GOOGLE_BOOKS_API_KEY  Optional Google Books API key (higher quota for BD cover lookup)
+    BOOKSTORAGE_VISION_PROVIDER    Bookcase photo analysis: anthropic | ollama (empty = disabled)
+    BOOKSTORAGE_VISION_MODEL       Optional model override (default claude-opus-5-5 / qwen2.5vl:7b)
+    BOOKSTORAGE_ANTHROPIC_API_KEY  Anthropic API key when provider is anthropic (falls back to ANTHROPIC_API_KEY)
+    BOOKSTORAGE_OLLAMA_URL         Ollama base URL when provider is ollama (default http://127.0.0.1:11434)
     BOOKSTORAGE_HTTP_READ_TIMEOUT_SEC  Seconds to read the full request (default 15)
     BOOKSTORAGE_HTTP_WRITE_TIMEOUT_SEC Seconds until response must be fully written (default 120; includes handler time — raise for slow admin batches)
 
@@ -248,6 +252,8 @@ func main() {
 	mux.HandleFunc("POST /api/library/placements/{id}/delete", app.RequireLogin(app.HandleAPILibraryPlacementsDelete))
 	mux.HandleFunc("GET /api/library/search", app.RequireLogin(app.HandleAPILibrarySearch))
 	mux.HandleFunc("GET /api/library/works", app.RequireLogin(app.HandleAPILibraryWorksSearch))
+	mux.HandleFunc("POST /api/library/scan", app.RequireLogin(app.HandleAPILibraryScan))
+	mux.HandleFunc("POST /api/library/scan/apply", app.RequireLogin(app.HandleAPILibraryScanApply))
 	mux.HandleFunc("/admin/accounts", app.RequireAdmin(app.MobileRedirectToMangaDashboard(app.HandleAdminAccounts)))
 	mux.HandleFunc("/admin/database", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminDatabase)))
 	mux.HandleFunc("/admin/migrate-postgres", app.RequireAdmin(app.RequireSuperadmin(app.RequireWebOnly(app.HandleAdminMigratePostgres))))

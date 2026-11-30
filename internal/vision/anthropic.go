@@ -1,0 +1,103 @@
+package vision
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+)
+
+// DefaultAnthropicModel is used when BOOKSTORAGE_VISION_MODEL is empty.
+const DefaultAnthropicModel = "claude-opus-5-5"
+
+type anthropicAnalyzer struct {
+	client anthropic.Client
+	model  string
+}
+
+func newAnthropic(cfg Config, opts ...option.RequestOption) *anthropicAnalyzer {
+	model := strings.TrimSpace(cfg.Model)
+	if model == "" {
+		model = DefaultAnthropicModel
+	}
+	all := append([]option.RequestOption{
+		option.WithAPIKey(cfg.AnthropicAPIKey),
+		option.WithRequestTimeout(4 * time.Minute),
+	}, opts...)
+	return &anthropicAnalyzer{client: anthropic.NewClient(all...), model: model}
+}
+
+func (a *anthropicAnalyzer) Name() string { return "anthropic" }
+
+func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error) {
+	if len(images) == 0 {
+		return nil, errors.New("vision: no image")
+	}
+	if len(images) > MaxImages {
+		images = images[:MaxImages]
+	}
+	blocks := make([]anthropic.BetaContentBlockParamUnion, 0, len(images)+1)
+	for _, img := range images {
+		blocks = append(blocks, anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
+			Data:      base64.StdEncoding.EncodeToString(img.Data),
+			MediaType: anthropic.BetaBase64ImageSourceMediaType(img.MediaType),
+		}))
+	}
+	blocks = append(blocks, anthropic.NewBetaTextBlock(buildPrompt(len(images), hints)))
+
+	msg, err := a.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+		Model:     a.model,
+		MaxTokens: 16000,
+		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(blocks...)},
+		OutputConfig: anthropic.BetaOutputConfigParam{
+			Format: anthropic.BetaJSONOutputFormatParam{Schema: scanSchema()},
+		},
+		// A declined request is served again by a fallback model chosen by the API.
+		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
+		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
+	})
+	if err != nil {
+		var apiErr *anthropic.Error
+		if errors.As(err, &apiErr) {
+			return nil, fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
+		}
+		return nil, fmt.Errorf("vision: anthropic request: %w", err)
+	}
+	switch msg.StopReason {
+	case anthropic.BetaStopReasonRefusal:
+		return nil, errors.New("vision: the model declined to analyse this photo")
+	case anthropic.BetaStopReasonMaxTokens:
+		return nil, errors.New("vision: answer truncated (too many books in one request, try one photo per shelf)")
+	}
+	var text strings.Builder
+	for _, block := range msg.Content {
+		if t, ok := block.AsAny().(anthropic.BetaTextBlock); ok {
+			text.WriteString(t.Text)
+		}
+	}
+	return decodeScan(text.String())
+}
+
+// decodeScan parses the model's JSON answer.
+func decodeScan(raw string) (*ShelfScan, error) {
+	raw = strings.TrimSpace(raw)
+	// Tolerate a fenced block from models without strict structured output.
+	raw = strings.TrimPrefix(raw, "```json")
+	raw = strings.TrimPrefix(raw, "```")
+	raw = strings.TrimSuffix(raw, "```")
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, errors.New("vision: empty answer")
+	}
+	var scan ShelfScan
+	if err := json.Unmarshal([]byte(raw), &scan); err != nil {
+		return nil, fmt.Errorf("vision: invalid JSON answer: %w", err)
+	}
+	return normalize(&scan), nil
+}
