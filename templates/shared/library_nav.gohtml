@@ -1,1 +1,1 @@
-{{ define "library_topbar" }}{{ template "app_topbar" . }}{{ end }}
+{{ define "library_topbar" }}{{ if .IsMobileView }}{{ template "mobile_topbar" . }}{{ else }}{{ template "app_topbar" . }}{{ end }}{{ end }}

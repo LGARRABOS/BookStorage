@@ -12,9 +12,9 @@
     <link rel="stylesheet" href="/static/css/library-grid.css?v=10">
     <script src="/static/js/appearance-init.js"></script>
 </head>
-<body class="library-iso-body">
+<body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
     {{ template "library_topbar" . }}
-    <main class="page-body library-iso-page">
+    <main class="page-body library-iso-page{{ if .IsMobileView }} mobile-page{{ end }}">
         {{ if .IsNew }}
         <div class="container library-page form-page">
             <div class="form-header">
@@ -111,8 +111,14 @@
         </div>
         {{ end }}
     </main>
-    <footer class="page-footer"><div class="container"><p>BookStorage</p></div></footer>
+    {{ if not .IsMobileView }}<footer class="page-footer"><div class="container"><p>BookStorage</p></div></footer>{{ end }}
+    {{ if .IsMobileView }}
+    {{ template "mobile_settings_sheet" . }}
+    {{ template "mobile_bottom_nav" . }}
+    {{ template "mobile_shell_scripts" . }}
+    {{ else }}
     <script src="/static/js/appearance.js"></script>
+    {{ end }}
     {{ if not .IsNew }}
     <script src="/static/js/library-edit.js?v=6"></script>
     <script nonce="{{ .CSPNonce }}">

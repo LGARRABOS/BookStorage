@@ -8,7 +8,7 @@
     {{template "site_head_icons" .}}
         <link rel="stylesheet" href="/static/css/base.css?v=9">
     <link rel="stylesheet" href="/static/css/brand.css?v=1">
-    <link rel="stylesheet" href="/static/css/mobile.css?v=13">
+    <link rel="stylesheet" href="/static/css/mobile.css?v=14">
     <script src="/static/js/appearance-init.js"></script>
 {{ end }}
 
@@ -19,25 +19,41 @@
         {{ $backHref := "/manga/dashboard" }}
         {{ if hasPrefix .CurrentPath "/anime" }}{{ $backHref = "/anime/dashboard" }}{{ end }}
         {{ if hasPrefix .CurrentPath "/bd" }}{{ $backHref = "/bd/dashboard" }}{{ end }}
+        {{ if hasPrefix .CurrentPath "/manga-phys" }}{{ $backHref = "/manga-phys/dashboard" }}{{ end }}
+        {{ if hasPrefix .CurrentPath "/library" }}{{ $backHref = "/library/" }}{{ end }}
+        {{ if or (eq .CurrentPath "/library/") (eq .CurrentPath "/library") }}{{ $backHref = "/hub" }}{{ end }}
         <a href="{{ $backHref }}" class="mobile-topbar-back" aria-label="{{ t .T "common.back" }}">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </a>
         <h1 class="mobile-topbar-title">{{ .MobileTopbarTitle }}</h1>
         {{ else }}
         {{template "site_brand_mobile" .}}
+        <button type="button" class="mobile-section-btn" id="mobile-section-open" aria-haspopup="dialog" aria-label="{{ t .T "nav.sections" }}">
+            <span class="mobile-section-btn-label">{{ template "nav_section_label" . }}</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
         {{ end }}
-        <div class="mobile-topbar-actions">
-            {{ if not .MobileTopbarTitle }}
-            <button type="button" class="mobile-icon-btn" id="mobile-search-toggle" aria-label="{{ t .T "mobile.search.toggle" }}" aria-expanded="false" aria-controls="mobile-search-panel">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </button>
-            {{ end }}
-            <button type="button" class="mobile-icon-btn" id="mobile-settings-open" aria-label="{{ t .T "mobile.settings.title" }}" aria-haspopup="dialog">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            </button>
-        </div>
+        {{/* Réglages : ouverts par l'onglet « Compte » de la barre du bas. */}}
     </div>
 </header>
+{{ end }}
+
+{{ define "mobile_section_sheet" }}
+{{ $s := .NavSection }}
+<div class="mobile-sheet-overlay" id="mobile-section-overlay" hidden></div>
+<div class="mobile-sheet mobile-section-sheet" id="mobile-section-sheet" role="dialog" aria-labelledby="mobile-section-title" hidden>
+    <div class="mobile-sheet-handle" aria-hidden="true"></div>
+    <h2 class="mobile-sheet-title" id="mobile-section-title">{{ t .T "nav.sections" }}</h2>
+    <nav class="mobile-section-list">
+        <a class="mobile-section-item{{ if eq $s "hub" }} is-active{{ end }}" href="/hub"><span class="mobile-section-icon" aria-hidden="true">🏠</span>{{ t .T "hub.nav.back" }}</a>
+        <a class="mobile-section-item{{ if eq $s "manga" }} is-active{{ end }}" href="/manga/dashboard"><span class="mobile-section-icon mobile-section-icon--manga" aria-hidden="true">📚</span>{{ t .T "hub.section.manga" }}</a>
+        <a class="mobile-section-item{{ if eq $s "manga_phys" }} is-active{{ end }}" href="/manga-phys/dashboard"><span class="mobile-section-icon mobile-section-icon--manga-phys" aria-hidden="true">📖</span>{{ t .T "hub.section.manga_phys" }}</a>
+        <a class="mobile-section-item{{ if eq $s "anime" }} is-active{{ end }}" href="/anime/dashboard"><span class="mobile-section-icon mobile-section-icon--anime" aria-hidden="true">🎬</span>{{ t .T "hub.section.anime" }}</a>
+        <a class="mobile-section-item{{ if eq $s "bd" }} is-active{{ end }}" href="/bd/dashboard"><span class="mobile-section-icon mobile-section-icon--bd" aria-hidden="true">📘</span>{{ t .T "hub.section.bd" }}</a>
+        <a class="mobile-section-item{{ if eq $s "library" }} is-active{{ end }}" href="/library/"><span class="mobile-section-icon mobile-section-icon--library" aria-hidden="true">🗄️</span>{{ t .T "hub.section.library" }}</a>
+    </nav>
+    <button type="button" class="mobile-sheet-close" id="mobile-section-close">{{ t .T "common.close" }}</button>
+</div>
 {{ end }}
 
 {{ define "mobile_search_bar" }}
@@ -104,61 +120,81 @@
 {{ end }}
 
 {{ define "mobile_bottom_nav" }}
+{{ template "mobile_section_sheet" . }}
 <nav class="mobile-bottom-nav" aria-label="{{ t .T "nav.quick" }}">
-    {{ if hasPrefix .CurrentPath "/anime" }}
+    {{ $s := .NavSection }}
+    {{ if eq $s "anime" }}
     <a href="/anime/dashboard" class="mobile-bottom-link" data-nav="/anime/dashboard">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span>
         <span>{{ t .T "mobile.nav.collection" }}</span>
-    </a>
-    <a href="/anime/add_work" class="mobile-bottom-link" data-nav="/anime/add_work">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>{{ t .T "mobile.nav.add" }}</span>
     </a>
     <a href="/anime/catalog" class="mobile-bottom-link" data-nav="/anime/catalog">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
         <span>{{ t .T "mobile.nav.catalog" }}</span>
     </a>
-    <a href="/hub" class="mobile-bottom-link" data-nav="/hub">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7"/><path d="M9 22V12h6v10"/></svg>
-        <span>{{ t .T "mobile.nav.home" }}</span>
-    </a>
-    {{ else if hasPrefix .CurrentPath "/bd" }}
-    <a href="/bd/dashboard" class="mobile-bottom-link" data-nav="/bd/dashboard">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        <span>{{ t .T "mobile.nav.collection" }}</span>
-    </a>
-    <a href="/bd/add_work" class="mobile-bottom-link" data-nav="/bd/add_work">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <a href="/anime/add_work" class="mobile-bottom-link mobile-bottom-link--fab" data-nav="/anime/add_work" aria-label="{{ t .T "mobile.nav.add" }}">
+        <span class="mobile-nav-fab"><svg class="mobile-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
         <span>{{ t .T "mobile.nav.add" }}</span>
     </a>
+    {{ else if eq $s "bd" }}
+    <a href="/bd/dashboard" class="mobile-bottom-link" data-nav="/bd/dashboard">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <span>{{ t .T "mobile.nav.collection" }}</span>
+    </a>
     <a href="/bd/catalog" class="mobile-bottom-link" data-nav="/bd/catalog">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
         <span>{{ t .T "mobile.nav.catalog" }}</span>
     </a>
-    <a href="/hub" class="mobile-bottom-link" data-nav="/hub">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7"/><path d="M9 22V12h6v10"/></svg>
-        <span>{{ t .T "mobile.nav.home" }}</span>
+    <a href="/bd/add_work" class="mobile-bottom-link mobile-bottom-link--fab" data-nav="/bd/add_work" aria-label="{{ t .T "mobile.nav.add" }}">
+        <span class="mobile-nav-fab"><svg class="mobile-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        <span>{{ t .T "mobile.nav.add" }}</span>
+    </a>
+    {{ else if eq $s "manga_phys" }}
+    <a href="/manga-phys/dashboard" class="mobile-bottom-link" data-nav="/manga-phys/dashboard">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <span>{{ t .T "mobile.nav.collection" }}</span>
+    </a>
+    <a href="/library/" class="mobile-bottom-link" data-nav="/library/">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
+        <span>{{ t .T "hub.section.library" }}</span>
+    </a>
+    <a href="/manga-phys/add_work" class="mobile-bottom-link mobile-bottom-link--fab" data-nav="/manga-phys/add_work" aria-label="{{ t .T "mobile.nav.add" }}">
+        <span class="mobile-nav-fab"><svg class="mobile-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        <span>{{ t .T "mobile.nav.add" }}</span>
+    </a>
+    {{ else if eq $s "library" }}
+    <a href="/library/" class="mobile-bottom-link" data-nav="/library/">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg></span>
+        <span>{{ t .T "library.nav.home" }}</span>
+    </a>
+    <a href="/library/unassigned" class="mobile-bottom-link" data-nav="/library/unassigned">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
+        <span>{{ t .T "library.nav.unassigned" }}</span>
+    </a>
+    <a href="/library/furniture/new" class="mobile-bottom-link mobile-bottom-link--fab" data-nav="/library/furniture/new" aria-label="{{ t .T "mobile.nav.add" }}">
+        <span class="mobile-nav-fab"><svg class="mobile-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        <span>{{ t .T "mobile.nav.add" }}</span>
     </a>
     {{ else }}
     <a href="/manga/dashboard" class="mobile-bottom-link" data-nav="/manga/dashboard">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
         <span>{{ t .T "mobile.nav.collection" }}</span>
     </a>
-    <a href="/manga/add_work" class="mobile-bottom-link" data-nav="/manga/add_work">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>{{ t .T "mobile.nav.add" }}</span>
-    </a>
     <a href="/manga/suggestions" class="mobile-bottom-link" data-nav="/manga/suggestions">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/></svg></span>
         <span>{{ t .T "mobile.nav.suggestions" }}</span>
     </a>
-    <a href="/hub" class="mobile-bottom-link" data-nav="/hub">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7"/><path d="M9 22V12h6v10"/></svg>
-        <span>{{ t .T "mobile.nav.home" }}</span>
+    <a href="/manga/add_work" class="mobile-bottom-link mobile-bottom-link--fab" data-nav="/manga/add_work" aria-label="{{ t .T "mobile.nav.add" }}">
+        <span class="mobile-nav-fab"><svg class="mobile-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+        <span>{{ t .T "mobile.nav.add" }}</span>
     </a>
     {{ end }}
+    <a href="/hub" class="mobile-bottom-link" data-nav="/hub">
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7"/><path d="M9 22V12h6v10"/></svg></span>
+        <span>{{ t .T "mobile.nav.home" }}</span>
+    </a>
     <button type="button" class="mobile-bottom-link" id="mobile-account-open" data-nav="/account" aria-label="{{ t .T "mobile.nav.account" }}">
-        <svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span class="mobile-nav-pill"><svg class="mobile-nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
         <span>{{ t .T "mobile.nav.account" }}</span>
     </button>
 </nav>
@@ -167,8 +203,8 @@
 {{ define "mobile_shell_scripts" }}
     <script src="/static/js/modals.js"></script>
     <script src="/static/js/appearance.js?v=2"></script>
-    <script src="/static/js/mobile-shell.js?v=3"></script>
-    <script src="/static/js/mobile-nav.js?v=4"></script>
+    <script src="/static/js/mobile-shell.js?v=4"></script>
+    <script src="/static/js/mobile-nav.js?v=5"></script>
     <script nonce="{{ .CSPNonce }}">
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/static/pwa/sw.js').catch(function(){});

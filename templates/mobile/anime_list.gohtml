@@ -22,7 +22,7 @@
                 <p class="work-mobile-meta">
                     <span class="ep-value">{{ .Episode }}</span>{{ if .TotalEpisodes.Valid }}<span> / {{ .TotalEpisodes.Int64 }}</span>{{ end }}
                     <span> {{ t $.T "mobile.anime.episodes_short" }}</span>
-                    {{ if .Status.Valid }}<span class="work-mobile-meta-sep" aria-hidden="true">•</span><span>{{ translateStatus .Status.String $.T }}</span>{{ end }}
+                    {{ if .Status.Valid }}<span class="mobile-status-badge" data-status="{{ .Status.String }}">{{ translateStatus .Status.String $.T }}</span>{{ end }}
                     {{ if .AnimeType.Valid }}<span class="work-mobile-meta-sep" aria-hidden="true">•</span><span>{{ .AnimeType.String }}</span>{{ end }}
                 </p>
             </div>

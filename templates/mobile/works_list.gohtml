@@ -35,7 +35,7 @@
             <h2 class="work-mobile-title">{{ .Title }}</h2>
             <p class="work-mobile-meta">
                 <span>{{ .Chapter }} {{ t $.T "mobile.work.chapters_short" }}</span>
-                {{ if .Status.Valid }}<span class="work-mobile-meta-sep" aria-hidden="true">•</span><span>{{ translateStatus .Status.String $.T }}</span>{{ end }}
+                {{ if .Status.Valid }}<span class="mobile-status-badge" data-status="{{ .Status.String }}">{{ translateStatus .Status.String $.T }}</span>{{ end }}
             </p>
         </div>
         <span class="work-mobile-chevron" aria-hidden="true">

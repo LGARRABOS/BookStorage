@@ -85,6 +85,15 @@
     }
   }
 
+  function initSectionSheet() {
+    initSheet(
+      document.getElementById("mobile-section-open"),
+      document.getElementById("mobile-section-close"),
+      document.getElementById("mobile-section-sheet"),
+      document.getElementById("mobile-section-overlay")
+    );
+  }
+
   function initSettingsSheet() {
     initSheet(
       document.getElementById("mobile-settings-open"),
@@ -204,6 +213,7 @@
   function init() {
     initSearchToggle();
     initSettingsSheet();
+    initSectionSheet();
     initExternalLinks();
     initInstallBanner();
   }

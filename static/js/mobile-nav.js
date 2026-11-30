@@ -25,6 +25,15 @@
         isActive =
           current === "/manga/dashboard" ||
           current.indexOf("/manga/work/") === 0;
+      } else if (href === "/library/") {
+        isActive =
+          current === "/library/" ||
+          current === "/library" ||
+          (current.indexOf("/library/furniture/") === 0 &&
+            current !== "/library/furniture/new");
+      } else if (href === "/manga-phys/dashboard") {
+        isActive =
+          current === href || current.indexOf("/manga-phys/edit/") === 0;
       } else {
         isActive = current === href || current.indexOf(href) === 0;
       }

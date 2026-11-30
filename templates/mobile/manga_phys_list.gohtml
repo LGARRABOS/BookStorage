@@ -23,7 +23,7 @@
                 <p class="work-mobile-meta">
                     {{ if gt .Tome 0 }}<span>{{ t $.T "manga_phys.album_number" }} {{ .Tome }}</span>{{ end }}
                     {{ if and (gt .Tome 0) .Status.Valid }}<span class="work-mobile-meta-sep" aria-hidden="true">•</span>{{ end }}
-                    {{ if .Status.Valid }}<span>{{ translateStatus .Status.String $.T }}</span>{{ end }}
+                    {{ if .Status.Valid }}<span class="mobile-status-badge" data-status="{{ .Status.String }}">{{ translateStatus .Status.String $.T }}</span>{{ end }}
                     {{ if .MangaType.Valid }}<span class="work-mobile-meta-sep" aria-hidden="true">•</span><span>{{ .MangaType.String }}</span>{{ end }}
                 </p>
             </div>
