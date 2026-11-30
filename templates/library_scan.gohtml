@@ -9,7 +9,7 @@
     <title>{{ t .T "library.scan.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=12">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=13">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -19,7 +19,9 @@
              id="library-scan-root"
              data-provider="{{ .ScanProvider }}"
              data-max-photos="{{ .ScanMaxPhotos }}"
-             data-i18n="{{ toJSON .ScanI18n }}">
+             data-i18n="{{ toJSON .ScanI18n }}"
+             data-furniture="{{ toJSON .ScanFurniture }}"
+             data-preset="{{ toJSON .ScanPreset }}">
 
             <header class="library-iso-header library-scan-head">
                 <div>
@@ -47,9 +49,17 @@ BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
             {{ else }}
 
             <div class="form-alert form-alert--error" id="scan-error" hidden></div>
+            <p class="library-scan-flash" id="scan-flash" hidden></p>
+
+            <!-- Scans in progress / to review (also started from another device) -->
+            <section class="form-card library-scan-jobs" id="scan-jobs" hidden>
+                <h2>{{ t .T "library.scan.jobs_title" }}</h2>
+                <ul class="library-scan-joblist" id="scan-joblist"></ul>
+            </section>
 
             <!-- Step 1: photos -->
             <section class="form-card library-scan-upload" id="scan-step-upload">
+                <p class="library-scan-target" id="scan-upload-target" hidden></p>
                 <label class="library-scan-drop" for="scan-photos">
                     <input type="file" id="scan-photos" accept="image/*" multiple hidden>
                     <span class="library-scan-drop-icon" aria-hidden="true">📷</span>
@@ -62,6 +72,7 @@ BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
                     <li>{{ t .T "library.scan.tip_front" }}</li>
                     <li>{{ t .T "library.scan.tip_rows" }}</li>
                     <li>{{ t .T "library.scan.tip_collection" }}</li>
+                    <li>{{ t .T "library.scan.tip_queue" }}</li>
                 </ul>
 
                 <div class="library-scan-actions">
@@ -72,13 +83,7 @@ BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
                 </div>
             </section>
 
-            <!-- Step 2: analysis running -->
-            <section class="form-card library-scan-loading" id="scan-step-loading" hidden>
-                <span class="library-scan-spinner" aria-hidden="true"></span>
-                <p>{{ t .T "library.scan.loading" }}</p>
-            </section>
-
-            <!-- Step 3: review -->
+            <!-- Step 2: review -->
             <section class="library-scan-review" id="scan-step-review" hidden>
                 <div class="library-scan-review-main">
                     <div class="library-iso-stage-wrap">
@@ -100,19 +105,42 @@ BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
                         <p class="library-scan-notes" id="scan-notes" hidden></p>
                     </header>
                     <div class="library-scan-list" id="scan-list"></div>
-                    <div class="library-scan-fields">
-                        <div class="form-group">
-                            <label for="scan-name">{{ t .T "library.field.name" }} <span class="required">*</span></label>
-                            <input id="scan-name" maxlength="120" autocomplete="off" placeholder="Kallax">
+
+                    <fieldset class="library-scan-dest">
+                        <legend>{{ t .T "library.scan.dest_title" }}</legend>
+                        <label class="library-scan-dest-opt"><input type="radio" name="scan-dest" value="new" checked> {{ t .T "library.scan.dest_new" }}</label>
+                        <div class="library-scan-fields" data-dest="new">
+                            <div class="form-group">
+                                <label for="scan-name">{{ t .T "library.field.name" }} <span class="required">*</span></label>
+                                <input id="scan-name" maxlength="120" autocomplete="off" placeholder="Kallax">
+                            </div>
+                            <div class="form-group">
+                                <label for="scan-room">{{ t .T "library.field.room" }}</label>
+                                <input id="scan-room" maxlength="120" autocomplete="off" placeholder="{{ t .T "library.field.room_ph" }}">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label for="scan-room">{{ t .T "library.field.room" }}</label>
-                            <input id="scan-room" maxlength="120" autocomplete="off" placeholder="{{ t .T "library.field.room_ph" }}">
+                        <label class="library-scan-dest-opt" id="scan-dest-existing-opt"><input type="radio" name="scan-dest" value="existing"> {{ t .T "library.scan.dest_existing" }}</label>
+                        <div class="library-scan-fields" data-dest="existing" hidden>
+                            <div class="form-group">
+                                <label for="scan-furniture">{{ t .T "library.scan.dest_furniture" }}</label>
+                                <select id="scan-furniture"></select>
+                            </div>
+                            <div class="library-scan-dest-pos">
+                                <div class="form-group">
+                                    <label for="scan-row">{{ t .T "library.scan.dest_row" }}</label>
+                                    <select id="scan-row"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="scan-case">{{ t .T "library.scan.dest_case" }}</label>
+                                    <input id="scan-case" type="number" min="1" max="30" value="1" inputmode="numeric">
+                                </div>
+                            </div>
+                            <p class="library-scan-hint" id="scan-dest-hint"></p>
                         </div>
-                    </div>
+                    </fieldset>
 
                     <footer class="library-scan-panel-foot">
-                        <button type="button" class="btn btn-secondary" id="scan-restart">{{ t .T "library.scan.restart" }}</button>
+                        <button type="button" class="btn btn-secondary" id="scan-restart">{{ t .T "library.scan.back" }}</button>
                         <button type="button" class="btn btn-primary" id="scan-create">{{ t .T "library.scan.create" }}</button>
                     </footer>
                 </aside>
@@ -128,7 +156,7 @@ BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
-    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=1"></script>{{ end }}
+    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=2"></script>{{ end }}
 </body>
 </html>
 {{ end }}

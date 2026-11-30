@@ -326,6 +326,7 @@ var bdTypes = []string{
 	"Série",
 	"One-shot",
 	"Intégrale",
+	"Artbook",
 }
 
 var bdStatuses = []string{
@@ -341,6 +342,7 @@ var mangaPhysTypes = []string{
 	"Webtoon",
 	"One-shot",
 	"Omnibus",
+	"Artbook",
 }
 
 var mangaPhysStatuses = []string{

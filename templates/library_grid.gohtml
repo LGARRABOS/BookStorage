@@ -9,7 +9,7 @@
     <title>{{ .Furniture.Name }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=12">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=13">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -65,6 +65,7 @@
                 </header>
                 <p class="library-iso-panel-placeholder" id="library-panel-placeholder">{{ t .T "library.iso.pick" }}</p>
                 <div id="library-case-panel-list" hidden></div>
+                {{ if .ScanEnabled }}<a class="btn btn-secondary btn-sm library-case-scan" id="library-case-scan" href="/library/scan?furniture={{ .Furniture.ID }}" hidden>{{ t .T "library.scan.scan_this" }}</a>{{ end }}
                 <div class="library-case-add" id="library-case-add" hidden>
                     <div class="library-case-add-tabs">
                         <button type="button" class="btn btn-secondary btn-sm is-active" data-kind="manga">{{ t .T "library.media.manga" }}</button>
@@ -92,7 +93,7 @@
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
-    <script src="/static/js/library-grid.js?v=10"></script>
+    <script src="/static/js/library-grid.js?v=11"></script>
 </body>
 </html>
 {{ end }}

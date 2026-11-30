@@ -9,7 +9,7 @@
     <title>{{ t .T "library.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=12">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=13">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-list-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -26,6 +26,12 @@
                     <a href="/library/furniture/new" class="btn btn-primary">+ {{ t .T "library.furniture.new" }}</a>
                 </div>
             </div>
+
+            {{ if gt .ScanReady 0 }}
+            <a class="library-scan-home-banner" href="/library/scan"><span aria-hidden="true">📷</span><strong>{{ tf .T "library.scan.home_ready" "n" .ScanReady }}</strong>{{ if gt .ScanRunning 0 }}<span>· {{ tf .T "library.scan.home_running" "n" .ScanRunning }}</span>{{ end }}</a>
+            {{ else if gt .ScanRunning 0 }}
+            <a class="library-scan-home-banner is-running" href="/library/scan"><span aria-hidden="true">📷</span><strong>{{ tf .T "library.scan.home_running" "n" .ScanRunning }}</strong></a>
+            {{ end }}
 
             {{ if and .ScanEnabled .IsMobileView }}
             <a class="library-scan-cta" href="/library/scan">

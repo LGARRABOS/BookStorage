@@ -97,6 +97,7 @@ const postgresTruncateForMigration = `TRUNCATE TABLE
 	works, anime_works, bd_works, manga_phys_works,
 	reading_activity_daily, api_tokens, login_attempts,
 	user_catalog_blocklist, admin_audit_log, app_settings,
+	library_scan_photos, library_scan_jobs,
 	webauthn_credentials, webauthn_challenges, password_reset_tokens,
 	dismissed_recommendations, sessions, csv_import_sessions,
 	oauth_states, translation_cache, reading_sites, catalog, users,

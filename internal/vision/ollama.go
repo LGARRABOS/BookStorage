@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -99,12 +98,14 @@ type ollamaChatResponse struct {
 }
 
 func (o *ollamaAnalyzer) Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error) {
-	if len(images) == 0 {
-		return nil, errors.New("vision: no image")
-	}
-	if len(images) > MaxImages {
-		images = images[:MaxImages]
-	}
+	return analyze(ctx, o, images, hints)
+}
+
+func (o *ollamaAnalyzer) Identify(ctx context.Context, items []Unresolved) ([]Identification, error) {
+	return identify(ctx, o, items)
+}
+
+func (o *ollamaAnalyzer) generate(ctx context.Context, images []Image, prompt string, schema map[string]any) (string, error) {
 	enc := make([]string, 0, len(images))
 	for _, img := range images {
 		enc = append(enc, base64.StdEncoding.EncodeToString(img.Data))
@@ -113,29 +114,29 @@ func (o *ollamaAnalyzer) Analyze(ctx context.Context, images []Image, hints Hint
 		Model: o.model,
 		Messages: []ollamaMessage{{
 			Role:    "user",
-			Content: buildPrompt(len(images), hints) + "\n\nAnswer with the JSON object only.",
+			Content: prompt + "\n\nAnswer with the JSON object only.",
 			Images:  enc,
 		}},
 		Stream:  false,
-		Format:  scanSchema(),
+		Format:  schema,
 		Options: map[string]any{"temperature": 0},
 	})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.baseURL+"/api/chat", bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := o.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("vision: ollama unreachable at %s: %w", o.baseURL, err)
+		return "", fmt.Errorf("vision: ollama unreachable at %s: %w", o.baseURL, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil, fmt.Errorf("vision: ollama read: %w", err)
+		return "", fmt.Errorf("vision: ollama read: %w", err)
 	}
 	var out ollamaChatResponse
 	_ = json.Unmarshal(data, &out)
@@ -144,7 +145,7 @@ func (o *ollamaAnalyzer) Analyze(ctx context.Context, images []Image, hints Hint
 		if msg == "" {
 			msg = http.StatusText(resp.StatusCode)
 		}
-		return nil, fmt.Errorf("vision: ollama error %d: %s", resp.StatusCode, msg)
+		return "", fmt.Errorf("vision: ollama error %d: %s", resp.StatusCode, msg)
 	}
-	return decodeScan(out.Message.Content)
+	return out.Message.Content, nil
 }

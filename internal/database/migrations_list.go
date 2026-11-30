@@ -230,4 +230,37 @@ CREATE TABLE IF NOT EXISTS app_settings (
 	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 `},
+	// Photo scans of a bookcase: queued, processed in the background, reviewed later (any device).
+	{Version: 28, Name: "library_scan_jobs", Up: `
+CREATE TABLE IF NOT EXISTS library_scan_jobs (
+	id TEXT PRIMARY KEY,
+	user_id INTEGER NOT NULL,
+	state TEXT NOT NULL,
+	provider TEXT,
+	photo_count INTEGER NOT NULL DEFAULT 0,
+	progress_done INTEGER NOT NULL DEFAULT 0,
+	progress_total INTEGER NOT NULL DEFAULT 0,
+	waiting INTEGER NOT NULL DEFAULT 0,
+	message TEXT,
+	error TEXT,
+	scan_json TEXT,
+	result_json TEXT,
+	target_json TEXT,
+	furniture_id INTEGER,
+	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	finished_at DATETIME,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_library_scan_jobs_user ON library_scan_jobs(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_library_scan_jobs_state ON library_scan_jobs(state, created_at);
+CREATE TABLE IF NOT EXISTS library_scan_photos (
+	job_id TEXT NOT NULL,
+	idx INTEGER NOT NULL,
+	media_type TEXT NOT NULL,
+	data BLOB NOT NULL,
+	PRIMARY KEY (job_id, idx),
+	FOREIGN KEY (job_id) REFERENCES library_scan_jobs(id) ON DELETE CASCADE
+);
+`},
 }

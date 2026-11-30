@@ -17,6 +17,7 @@
   var countEl = document.getElementById("library-iso-count");
   var zoomIn = document.getElementById("library-zoom-in");
   var zoomOut = document.getElementById("library-zoom-out");
+  var scanLink = document.getElementById("library-case-scan");
 
   var i18n = {
     empty: root.getAttribute("data-i18n-empty") || "empty",
@@ -359,6 +360,11 @@
     state.active = { shelfId: shelfId, caseNum: caseNum, label: label };
     panelTitle.textContent = caseCode(label, caseNum);
     setPanelOpen(true);
+    if (scanLink) {
+      scanLink.href =
+        "/library/scan?furniture=" + encodeURIComponent(furnitureId) + "&row=" + encodeURIComponent(label || "") + "&case=" + caseNum;
+      scanLink.hidden = false;
+    }
     renderPanelList();
     refreshSelection();
     workQ.value = "";
@@ -374,6 +380,7 @@
     state.active = null;
     panelTitle.textContent = i18n.panelTitle;
     setPanelOpen(false);
+    if (scanLink) scanLink.hidden = true;
     if (panelList) panelList.innerHTML = "";
     refreshSelection();
   }

@@ -34,7 +34,10 @@ func (a *App) HandleLibraryHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	lang := a.currentLang(r)
+	scanReady, scanRunning := a.countScanJobs(userID)
 	a.renderTemplate(w, r, "library_home", a.mergeData(r, map[string]any{
+		"ScanReady":   scanReady,
+		"ScanRunning": scanRunning,
 		// FurnitureList (slice) — do not pass as "Furniture": library_topbar
 		// expects a single furniture row with .ID (slice.ID panics → 500).
 		"FurnitureList":     furniture,
@@ -128,6 +131,7 @@ func (a *App) HandleLibraryFurnitureView(w http.ResponseWriter, r *http.Request)
 		"Shelves":           shelves,
 		"Placements":        places,
 		"FurnitureID":       furnitureID,
+		"ScanEnabled":       a.libraryScanEnabled(),
 		"MobileTopbarTitle": furn.Name,
 		"PageTitle":         i18n.T(lang)["library.grid.title"],
 	}))

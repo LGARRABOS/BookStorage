@@ -257,6 +257,32 @@ var postgresSchemaStatements = []string{
 		value TEXT NOT NULL,
 		updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
+	`CREATE TABLE IF NOT EXISTS library_scan_jobs (
+		id TEXT PRIMARY KEY,
+		user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		state TEXT NOT NULL,
+		provider TEXT,
+		photo_count INTEGER NOT NULL DEFAULT 0,
+		progress_done INTEGER NOT NULL DEFAULT 0,
+		progress_total INTEGER NOT NULL DEFAULT 0,
+		waiting INTEGER NOT NULL DEFAULT 0,
+		message TEXT,
+		error TEXT,
+		scan_json TEXT,
+		result_json TEXT,
+		target_json TEXT,
+		furniture_id BIGINT,
+		created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		finished_at TIMESTAMPTZ
+	)`,
+	`CREATE TABLE IF NOT EXISTS library_scan_photos (
+		job_id TEXT NOT NULL REFERENCES library_scan_jobs(id) ON DELETE CASCADE,
+		idx INTEGER NOT NULL,
+		media_type TEXT NOT NULL,
+		data BYTEA NOT NULL,
+		PRIMARY KEY (job_id, idx)
+	)`,
 	`CREATE TABLE IF NOT EXISTS admin_audit_log (
 		id BIGSERIAL PRIMARY KEY,
 		actor_user_id BIGINT NOT NULL REFERENCES users(id),
@@ -329,6 +355,8 @@ var postgresSchemaStatements = []string{
 	`CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_status ON webhook_deliveries(status)`,
 	`CREATE INDEX IF NOT EXISTS idx_user_catalog_blocklist_user_id ON user_catalog_blocklist(user_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_admin_audit_log_created_at ON admin_audit_log(created_at)`,
+	`CREATE INDEX IF NOT EXISTS idx_library_scan_jobs_user ON library_scan_jobs(user_id, created_at)`,
+	`CREATE INDEX IF NOT EXISTS idx_library_scan_jobs_state ON library_scan_jobs(state, created_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_admin_audit_log_actor ON admin_audit_log(actor_user_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_webauthn_credentials_user_id ON webauthn_credentials(user_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id)`,

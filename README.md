@@ -65,7 +65,14 @@ Post-install: rotate the superadmin password if needed, enable HSTS, run `./scri
 
 ### Bookcase photo scan (optional)
 
-The physical library can create a piece of furniture from photos of a bookcase: a vision model reads the spines, BookStorage matches them with your collection, and you review the result in 3D before anything is saved. It is off until a provider is set.
+The physical library can create or complete a piece of furniture from photos of a bookcase. It is off until a provider is set.
+
+1. A vision model reads the spines. When the series name is not printed, it identifies the series from the volume title, authors, publisher or design.
+2. BookStorage matches them with your collection. Volumes you don't own yet are looked up on AniList and MangaDex (manga) or Open Library (BD), then proposed for addition.
+3. Only what no catalogue knows (artbooks, rare editions) goes back to the model, as a last resort, and is marked "to check".
+4. You review the result in 3D. Validating adds the missing volumes to the collection and places everything.
+
+Scans run in a background queue that respects each API's rate limit (the scan waits and resumes on its own). They are stored on the server, so you can take the photos with your phone and review them later from your computer. A large bookcase can be photographed cubby by cubby: each scan can be placed in an existing bookcase from a given shelf and cubby, and missing shelves and cubbies are created. Admins can follow the queue under **Administration › Scan queue**.
 
 | Variable | Description |
 |----------|-------------|

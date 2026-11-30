@@ -56,12 +56,14 @@ func (a *anthropicAnalyzer) Check(ctx context.Context) error {
 }
 
 func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error) {
-	if len(images) == 0 {
-		return nil, errors.New("vision: no image")
-	}
-	if len(images) > MaxImages {
-		images = images[:MaxImages]
-	}
+	return analyze(ctx, a, images, hints)
+}
+
+func (a *anthropicAnalyzer) Identify(ctx context.Context, items []Unresolved) ([]Identification, error) {
+	return identify(ctx, a, items)
+}
+
+func (a *anthropicAnalyzer) generate(ctx context.Context, images []Image, prompt string, schema map[string]any) (string, error) {
 	blocks := make([]anthropic.BetaContentBlockParamUnion, 0, len(images)+1)
 	for _, img := range images {
 		blocks = append(blocks, anthropic.NewBetaImageBlock(anthropic.BetaBase64ImageSourceParam{
@@ -69,14 +71,14 @@ func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints H
 			MediaType: anthropic.BetaBase64ImageSourceMediaType(img.MediaType),
 		}))
 	}
-	blocks = append(blocks, anthropic.NewBetaTextBlock(buildPrompt(len(images), hints)))
+	blocks = append(blocks, anthropic.NewBetaTextBlock(prompt))
 
 	msg, err := a.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 		Model:     a.model,
 		MaxTokens: 16000,
 		Messages:  []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(blocks...)},
 		OutputConfig: anthropic.BetaOutputConfigParam{
-			Format: anthropic.BetaJSONOutputFormatParam{Schema: scanSchema()},
+			Format: anthropic.BetaJSONOutputFormatParam{Schema: schema},
 		},
 		// A declined request is served again by a fallback model chosen by the API.
 		Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
@@ -85,15 +87,15 @@ func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints H
 	if err != nil {
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
-			return nil, fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
+			return "", fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
 		}
-		return nil, fmt.Errorf("vision: anthropic request: %w", err)
+		return "", fmt.Errorf("vision: anthropic request: %w", err)
 	}
 	switch msg.StopReason {
 	case anthropic.BetaStopReasonRefusal:
-		return nil, errors.New("vision: the model declined to analyse this photo")
+		return "", errors.New("vision: the model declined to analyse this photo")
 	case anthropic.BetaStopReasonMaxTokens:
-		return nil, errors.New("vision: answer truncated (too many books in one request, try one photo per shelf)")
+		return "", errors.New("vision: answer truncated (too many books in one request, try one photo per shelf)")
 	}
 	var text strings.Builder
 	for _, block := range msg.Content {
@@ -101,7 +103,7 @@ func (a *anthropicAnalyzer) Analyze(ctx context.Context, images []Image, hints H
 			text.WriteString(t.Text)
 		}
 	}
-	return decodeScan(text.String())
+	return text.String(), nil
 }
 
 // decodeScan parses the model's JSON answer.

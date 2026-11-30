@@ -1,0 +1,31 @@
+/* Admin › Scan queue */
+.scans-intro { color: var(--text-muted); font-size: 0.92rem; margin: 0 0 1rem; max-width: 46rem; }
+.scans-meta { color: var(--text-muted); font-size: 0.8rem; margin: 0.75rem 0 0; }
+.scans-empty { padding: 1.25rem; text-align: center; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); }
+.scans-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.scans-kpi { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.85rem; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-muted); }
+.scans-kpi span { color: var(--text-muted); font-size: 0.8rem; }
+.scans-kpi strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.scans-table-wrap { overflow-x: auto; }
+.scans-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.scans-table th { text-align: left; font-weight: 600; font-size: 0.8rem; color: var(--text-muted); padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+.scans-table td { padding: 0.6rem; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+.scans-table td small { display: block; color: var(--text-muted); font-size: 0.78rem; }
+.scans-table td:last-child { text-align: right; white-space: nowrap; }
+.scans-state { display: inline-flex; align-items: center; gap: 0.45rem; }
+.scans-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--text-muted); flex: none; }
+.is-queued .scans-dot { background: var(--text-muted); }
+.is-reading .scans-dot, .is-resolving .scans-dot, .is-identifying .scans-dot { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-muted); animation: scans-pulse 1.4s ease-in-out infinite; }
+.is-waiting .scans-dot { background: var(--warning, #d97706); box-shadow: 0 0 0 3px var(--warning-soft, rgba(217,119,6,.18)); }
+.is-ready .scans-dot { background: var(--success); }
+.is-applied .scans-dot { background: var(--success); opacity: 0.55; }
+.is-failed .scans-dot { background: var(--danger); }
+.is-applied td, .is-dismissed td { color: var(--text-muted); }
+@keyframes scans-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .scans-dot { animation: none !important; } }
+@media (max-width: 640px) {
+  .scans-table thead { display: none; }
+  .scans-table tr { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--border-subtle); }
+  .scans-table td { border: 0; padding: 0; }
+  .scans-table td:nth-child(5) { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+}

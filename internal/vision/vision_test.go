@@ -195,3 +195,26 @@ func TestAnthropicCheck(t *testing.T) {
 		t.Fatalf("unknown model err=%v", err)
 	}
 }
+
+func TestOllamaIdentify(t *testing.T) {
+	var got ollamaChatRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		content := `{"items":[{"index":0,"found":true,"title":"Ken Sugimori Works","authors":"Ken Sugimori","kind":"manga","format":"artbook"},{"index":1,"found":false,"title":"","authors":"","kind":"other","format":"volume"}]}`
+		_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]any{"role": "assistant", "content": content}})
+	}))
+	defer srv.Close()
+	ids, err := newOllama(Config{OllamaURL: srv.URL, Model: "m"}).Identify(context.Background(), []Unresolved{
+		{SpineText: "KEN SUGIMORI WORKS", Kind: KindManga, Format: FormatArtbook},
+		{SpineText: "???", Kind: KindOther},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Messages) != 1 || len(got.Messages[0].Images) != 0 || !strings.Contains(got.Messages[0].Content, "KEN SUGIMORI WORKS") {
+		t.Fatalf("request=%+v", got)
+	}
+	if len(ids) != 2 || !ids[0].Found || ids[0].Title != "Ken Sugimori Works" || ids[0].Format != FormatArtbook || ids[1].Found {
+		t.Fatalf("ids=%+v", ids)
+	}
+}

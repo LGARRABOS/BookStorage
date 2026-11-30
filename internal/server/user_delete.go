@@ -19,6 +19,8 @@ func deleteUserOwnedData(tx *database.Tx, userID int) error {
 	stmts := []string{
 		`DELETE FROM webhook_deliveries WHERE endpoint_id IN (SELECT id FROM webhook_endpoints WHERE user_id = ?)`,
 		`DELETE FROM webhook_endpoints WHERE user_id = ?`,
+		`DELETE FROM library_scan_photos WHERE job_id IN (SELECT id FROM library_scan_jobs WHERE user_id = ?)`,
+		`DELETE FROM library_scan_jobs WHERE user_id = ?`,
 		`DELETE FROM library_placements WHERE user_id = ?`,
 		`DELETE FROM library_shelves WHERE furniture_id IN (SELECT id FROM library_furniture WHERE user_id = ?)`,
 		`DELETE FROM library_furniture WHERE user_id = ?`,

@@ -3,6 +3,7 @@ package server
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"log"
 	"os"
@@ -79,6 +80,14 @@ func NewApp(settings *config.Settings, siteConfig *config.SiteConfig, db *databa
 				return val
 			}
 			return key
+		},
+		// Translation with one placeholder: {{ tf .T "key" "n" 3 }} replaces {n}.
+		"tf": func(translations i18n.Translations, key, name string, value any) string {
+			val, ok := translations[key]
+			if !ok {
+				val = key
+			}
+			return strings.ReplaceAll(val, "{"+name+"}", fmt.Sprint(value))
 		},
 		// Safe JavaScript string literal for <script> (avoid printf "%q" + html/template double-escaping).
 		"jsstr": func(s string) template.JS {

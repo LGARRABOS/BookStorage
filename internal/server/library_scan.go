@@ -2,13 +2,14 @@ package server
 
 // Physical library — create a piece of furniture from photos.
 //
-// Flow: the page uploads 1..6 photos to POST /api/library/scan, the vision provider
-// returns rows / cubbies / spines, and each spine is matched against the user's own
-// physical manga and BD tomes. Nothing is written until the user reviews the proposal
-// and sends it to POST /api/library/scan/apply.
+// Flow (library_scan_jobs.go): photos uploaded to POST /api/library/scan become a queued
+// job. A background worker asks the vision model for rows / cubbies / spines, matches each
+// spine against the user's physical manga and BD tomes (this file), looks the missing series
+// up in the catalogue APIs and, as a last resort, asks the model to identify what is left
+// (library_scan_resolve.go). The user reviews the proposal from any device and sends it to
+// POST /api/library/scan/apply, which adds the missing volumes and places everything.
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"unicode"
 
 	"bookstorage/internal/i18n"
@@ -174,11 +174,17 @@ func titleSimilarity(a, b string) float64 {
 type scanCandidate struct {
 	Kind       string
 	WorkID     int
+	Title      string // full stored title
 	Series     string
 	SeriesNorm string
+	AlbumNorm  string // volume title part ("Série - Album"), empty when none
 	Tome       int
 	ImagePath  string
 	PlacedAt   string
+	Source     string
+	ExternalID string
+	Type       string
+	IsAdult    bool
 }
 
 type scanMatch struct {
@@ -190,22 +196,50 @@ type scanMatch struct {
 	PlacedAt  string `json:"placed_at,omitempty"`
 }
 
+// scanNewWork is a volume to add to the collection when the user validates the scan.
+type scanNewWork struct {
+	Kind       string `json:"kind"` // libraryMediaManga or libraryMediaBD
+	Title      string `json:"title"`
+	Volume     int    `json:"volume"`
+	Type       string `json:"type"` // manga_type / bd_type
+	Source     string `json:"source,omitempty"`
+	ExternalID string `json:"external_id,omitempty"`
+	ImageURL   string `json:"image_url,omitempty"`
+	IsAdult    bool   `json:"is_adult,omitempty"`
+	Authors    string `json:"authors,omitempty"`
+	// Origin tells how the series was identified: collection, anilist, mangadex, openlibrary, ai.
+	Origin string `json:"origin"`
+}
+
 // Status values of a read spine.
 const (
 	scanStatusMatched       = "matched"        // tome found in the collection
-	scanStatusVolumeUnknown = "volume_unknown" // series found, number unreadable
-	scanStatusNotOwned      = "not_owned"      // series found, but not this tome
-	scanStatusUnknown       = "unknown"        // nothing matching in the collection
-	scanStatusDuplicate     = "duplicate"      // same tome already matched elsewhere on the photo
+	scanStatusAdd           = "add"            // identified, not in the collection: will be added
+	scanStatusVolumeUnknown = "volume_unknown" // series identified, number unreadable
+	scanStatusUnknown       = "unknown"        // nothing identified
+	scanStatusDuplicate     = "duplicate"      // same tome already found elsewhere on the photo
+)
+
+// Origins of a scanNewWork.
+const (
+	scanOriginCollection  = "collection"
+	scanOriginAnilist     = "anilist"
+	scanOriginMangaDex    = "mangadex"
+	scanOriginOpenLibrary = "openlibrary"
+	scanOriginAI          = "ai"
 )
 
 type scanBookOut struct {
-	ReadTitle  string     `json:"read_title"`
-	ReadVolume int        `json:"read_volume"`
-	Confidence string     `json:"confidence"`
-	Status     string     `json:"status"`
-	Series     string     `json:"series,omitempty"`
-	Match      *scanMatch `json:"match,omitempty"`
+	ReadTitle  string       `json:"read_title"`
+	SpineText  string       `json:"spine_text,omitempty"`
+	ReadVolume int          `json:"read_volume"`
+	Kind       string       `json:"kind"`
+	Format     string       `json:"format"`
+	Confidence string       `json:"confidence"`
+	Status     string       `json:"status"`
+	Series     string       `json:"series,omitempty"`
+	Match      *scanMatch   `json:"match,omitempty"`
+	Add        *scanNewWork `json:"add,omitempty"`
 }
 
 type scanCaseOut struct {
@@ -218,8 +252,12 @@ type scanRowOut struct {
 }
 
 type scanStats struct {
-	Read    int `json:"read"`
-	Matched int `json:"matched"`
+	Read     int `json:"read"`
+	Matched  int `json:"matched"`
+	ToAdd    int `json:"to_add"`
+	Unknown  int `json:"unknown"`
+	APIFound int `json:"api_found"`
+	AIFound  int `json:"ai_found"`
 }
 
 type scanResult struct {
@@ -234,6 +272,41 @@ func rowLabel(i int) string {
 		return string(rune('A' + i))
 	}
 	return string(rune('A'+i/26-1)) + string(rune('A'+i%26))
+}
+
+// scanKindToMedia maps the vision kind to a collection ("" = no physical collection for it).
+func scanKindToMedia(kind string) string {
+	switch kind {
+	case vision.KindManga:
+		return libraryMediaManga
+	case vision.KindBD:
+		return libraryMediaBD
+	}
+	return ""
+}
+
+// scanTypeFor picks manga_type / bd_type from the vision format.
+func scanTypeFor(media, format string) string {
+	switch format {
+	case vision.FormatArtbook:
+		return "Artbook"
+	case vision.FormatOneShot:
+		return "One-shot"
+	case vision.FormatOmnibus:
+		if media == libraryMediaBD {
+			return "Intégrale"
+		}
+		return "Omnibus"
+	}
+	if media == libraryMediaBD {
+		return "Album"
+	}
+	return "Manga"
+}
+
+// scanSingleVolume reports formats that have no volume number (stored as tome 1).
+func scanSingleVolume(format string) bool {
+	return format == vision.FormatArtbook || format == vision.FormatOneShot
 }
 
 // loadScanCandidates lists the user's physical tomes with their current placement.
@@ -260,28 +333,35 @@ func (a *App) loadScanCandidates(userID int) ([]scanCandidate, error) {
 	_ = rows.Close()
 
 	var out []scanCandidate
-	for _, src := range []struct{ kind, table string }{
-		{libraryMediaManga, "manga_phys_works"},
-		{libraryMediaBD, "bd_works"},
+	for _, src := range []struct{ kind, table, typeCol string }{
+		{libraryMediaManga, "manga_phys_works", "manga_type"},
+		{libraryMediaBD, "bd_works", "bd_type"},
 	} {
-		rows, err := a.DB.Query(`SELECT id, title, COALESCE(tome, 0), COALESCE(image_path, '') FROM `+src.table+` WHERE user_id = ?`, userID)
+		rows, err := a.DB.Query(`SELECT id, title, COALESCE(tome, 0), COALESCE(image_path, ''), COALESCE(source, ''),
+			COALESCE(external_id, ''), COALESCE(`+src.typeCol+`, ''), COALESCE(is_adult, 0)
+			FROM `+src.table+` WHERE user_id = ?`, userID)
 		if err != nil {
 			return nil, err
 		}
 		for rows.Next() {
 			var c scanCandidate
-			var title string
-			if err := rows.Scan(&c.WorkID, &title, &c.Tome, &c.ImagePath); err != nil {
+			var adult int
+			if err := rows.Scan(&c.WorkID, &c.Title, &c.Tome, &c.ImagePath, &c.Source, &c.ExternalID, &c.Type, &adult); err != nil {
 				_ = rows.Close()
 				return nil, err
 			}
 			c.Kind = src.kind
+			c.IsAdult = adult != 0
+			var album string
 			if src.kind == libraryMediaManga {
-				c.Series, _ = mangaPhysSplitSeriesTitle(title)
+				c.Series, album = mangaPhysSplitSeriesTitle(c.Title)
 			} else {
-				c.Series, _ = bdSplitSeriesTitle(title)
+				c.Series, album = bdSplitSeriesTitle(c.Title)
 			}
 			c.SeriesNorm = normalizeScanTitle(c.Series)
+			if album != "" && album != c.Series {
+				c.AlbumNorm = normalizeScanTitle(album)
+			}
 			c.PlacedAt = placed[c.Kind+":"+strconv.Itoa(c.WorkID)]
 			out = append(out, c)
 		}
@@ -290,27 +370,36 @@ func (a *App) loadScanCandidates(userID int) ([]scanCandidate, error) {
 	return out, nil
 }
 
-// matchScan turns the raw vision answer into a reviewed proposal.
+// scanNewKey identifies a volume to add, to avoid proposing it twice.
+func scanNewKey(n *scanNewWork) string {
+	return n.Kind + "|" + normalizeScanTitle(n.Title) + "|" + strconv.Itoa(n.Volume)
+}
+
+// matchScan turns the raw vision answer into a proposal: tomes found in the collection,
+// volumes of known series to add, and spines left for the catalogue lookup (status unknown).
 func matchScan(scan *vision.ShelfScan, cands []scanCandidate) scanResult {
 	type seriesInfo struct {
 		name string
 		norm string
+		kind string
+		ref  int // a candidate of this series (metadata for new volumes)
 	}
 	seriesSeen := map[string]bool{}
 	var series []seriesInfo
-	byKey := map[string][]int{} // seriesNorm|tome -> candidate indexes
+	byKey := map[string][]int{} // kind|seriesNorm|tome -> candidate indexes
 	for i, c := range cands {
 		if c.SeriesNorm == "" {
 			continue
 		}
-		if !seriesSeen[c.SeriesNorm] {
-			seriesSeen[c.SeriesNorm] = true
-			series = append(series, seriesInfo{name: c.Series, norm: c.SeriesNorm})
+		if !seriesSeen[c.Kind+"|"+c.SeriesNorm] {
+			seriesSeen[c.Kind+"|"+c.SeriesNorm] = true
+			series = append(series, seriesInfo{name: c.Series, norm: c.SeriesNorm, kind: c.Kind, ref: i})
 		}
-		k := c.SeriesNorm + "|" + strconv.Itoa(c.Tome)
+		k := c.Kind + "|" + c.SeriesNorm + "|" + strconv.Itoa(c.Tome)
 		byKey[k] = append(byKey[k], i)
 	}
 	used := map[int]bool{}
+	newSeen := map[string]bool{}
 
 	res := scanResult{Rows: []scanRowOut{}, Notes: scan.Notes}
 	for ri, row := range scan.Rows {
@@ -318,33 +407,92 @@ func matchScan(scan *vision.ShelfScan, cands []scanCandidate) scanResult {
 		for _, cs := range row.Cases {
 			co := scanCaseOut{Books: []scanBookOut{}}
 			for _, bk := range cs.Books {
-				out := scanBookOut{ReadTitle: bk.Title, ReadVolume: bk.Volume, Confidence: bk.Confidence, Status: scanStatusUnknown}
+				out := scanBookOut{
+					ReadTitle: bk.Title, SpineText: bk.SpineText, ReadVolume: bk.Volume,
+					Kind: bk.Kind, Format: bk.Format, Confidence: bk.Confidence, Status: scanStatusUnknown,
+				}
 				res.Stats.Read++
 				norm := normalizeScanTitle(bk.Title)
+				spine := normalizeScanTitle(bk.SpineText)
+				volume := bk.Volume
+				if volume <= 0 && scanSingleVolume(bk.Format) {
+					volume = 1
+				}
+
+				// 1. A volume title printed on the spine that matches a stored "Série - Album" title.
+				if spine != "" {
+					best, bestSim := -1, 0.0
+					for i, c := range cands {
+						if c.AlbumNorm == "" || used[i] {
+							continue
+						}
+						if sim := titleSimilarity(spine, c.AlbumNorm); sim > bestSim {
+							best, bestSim = i, sim
+						}
+					}
+					if best >= 0 && bestSim >= 0.85 {
+						c := cands[best]
+						used[best] = true
+						out.Status, out.Series = scanStatusMatched, c.Series
+						out.Match = &scanMatch{Kind: c.Kind, WorkID: c.WorkID, Title: c.Series, Volume: c.Tome, ImagePath: c.ImagePath, PlacedAt: c.PlacedAt}
+						res.Stats.Matched++
+						co.Books = append(co.Books, out)
+						continue
+					}
+				}
+
+				// 2. The series (identified title, or raw spine text) against the collection.
 				best, bestSim := seriesInfo{}, 0.0
 				for _, s := range series {
-					if sim := titleSimilarity(norm, s.norm); sim > bestSim {
+					sim := titleSimilarity(norm, s.norm)
+					if spine != "" && spine != norm {
+						sim = max(sim, titleSimilarity(spine, s.norm))
+					}
+					if sim > bestSim {
 						best, bestSim = s, sim
 					}
 				}
 				if bestSim >= scanSeriesMinSim {
 					out.Series = best.name
-					switch {
-					case bk.Volume <= 0:
+					if volume <= 0 {
 						out.Status = scanStatusVolumeUnknown
-					default:
-						out.Status = scanStatusNotOwned
-						for _, ci := range byKey[best.norm+"|"+strconv.Itoa(bk.Volume)] {
-							if used[ci] {
-								out.Status = scanStatusDuplicate
-								continue
-							}
-							c := cands[ci]
-							used[ci] = true
-							out.Status = scanStatusMatched
-							out.Match = &scanMatch{Kind: c.Kind, WorkID: c.WorkID, Title: c.Series, Volume: c.Tome, ImagePath: c.ImagePath, PlacedAt: c.PlacedAt}
-							res.Stats.Matched++
-							break
+						co.Books = append(co.Books, out)
+						continue
+					}
+					found := false
+					dup := false
+					for _, ci := range byKey[best.kind+"|"+best.norm+"|"+strconv.Itoa(volume)] {
+						if used[ci] {
+							dup = true
+							continue
+						}
+						c := cands[ci]
+						used[ci] = true
+						found = true
+						out.Status = scanStatusMatched
+						out.Match = &scanMatch{Kind: c.Kind, WorkID: c.WorkID, Title: c.Series, Volume: c.Tome, ImagePath: c.ImagePath, PlacedAt: c.PlacedAt}
+						res.Stats.Matched++
+						break
+					}
+					if !found {
+						ref := cands[best.ref]
+						nw := &scanNewWork{
+							Kind: ref.Kind, Title: ref.Series, Volume: volume, Type: ref.Type,
+							Source: ref.Source, ExternalID: ref.ExternalID, IsAdult: ref.IsAdult, Origin: scanOriginCollection,
+						}
+						if ref.Kind == libraryMediaManga && strings.HasPrefix(ref.ImagePath, "http") {
+							nw.ImageURL = ref.ImagePath // series cover
+						}
+						if nw.Type == "" || scanSingleVolume(bk.Format) {
+							nw.Type = scanTypeFor(ref.Kind, bk.Format)
+						}
+						switch {
+						case dup || newSeen[scanNewKey(nw)]:
+							out.Status = scanStatusDuplicate
+						default:
+							newSeen[scanNewKey(nw)] = true
+							out.Status, out.Add = scanStatusAdd, nw
+							res.Stats.ToAdd++
 						}
 					}
 				}
@@ -354,7 +502,27 @@ func matchScan(scan *vision.ShelfScan, cands []scanCandidate) scanResult {
 		}
 		res.Rows = append(res.Rows, ro)
 	}
+	res.Stats.Unknown = res.Stats.Read - res.Stats.Matched - res.Stats.ToAdd
 	return res
+}
+
+// recountScan refreshes the stats after the catalogue / AI steps.
+func recountScan(res *scanResult) {
+	read := res.Stats.Read
+	res.Stats.Matched, res.Stats.ToAdd, res.Stats.Unknown = 0, 0, 0
+	for _, row := range res.Rows {
+		for _, cs := range row.Cases {
+			for _, b := range cs.Books {
+				switch b.Status {
+				case scanStatusMatched:
+					res.Stats.Matched++
+				case scanStatusAdd:
+					res.Stats.ToAdd++
+				}
+			}
+		}
+	}
+	res.Stats.Unknown = read - res.Stats.Matched - res.Stats.ToAdd
 }
 
 func (a *App) scanKnownTitles(cands []scanCandidate) []string {
@@ -371,7 +539,48 @@ func (a *App) scanKnownTitles(cands []scanCandidate) []string {
 	return out
 }
 
-// ---------- handlers ----------
+// ---------- page ----------
+
+type scanFurnitureOption struct {
+	ID      int64               `json:"id"`
+	Name    string              `json:"name"`
+	Shelves []scanShelfOptionJS `json:"shelves"`
+}
+
+type scanShelfOptionJS struct {
+	Label     string `json:"label"`
+	CaseCount int    `json:"case_count"`
+}
+
+func (a *App) scanFurnitureOptions(userID int) []scanFurnitureOption {
+	out := []scanFurnitureOption{}
+	rows, err := a.DB.Query(`SELECT id, name FROM library_furniture WHERE user_id = ? ORDER BY sort_order, name`, userID)
+	if err != nil {
+		return out
+	}
+	for rows.Next() {
+		var f scanFurnitureOption
+		if rows.Scan(&f.ID, &f.Name) == nil {
+			f.Shelves = []scanShelfOptionJS{}
+			out = append(out, f)
+		}
+	}
+	_ = rows.Close()
+	for i := range out {
+		srows, err := a.DB.Query(`SELECT label, case_count FROM library_shelves WHERE furniture_id = ? ORDER BY sort_order, id`, out[i].ID)
+		if err != nil {
+			continue
+		}
+		for srows.Next() {
+			var sh scanShelfOptionJS
+			if srows.Scan(&sh.Label, &sh.CaseCount) == nil {
+				out[i].Shelves = append(out[i].Shelves, sh)
+			}
+		}
+		_ = srows.Close()
+	}
+	return out
+}
 
 // HandleLibraryScan renders the "from photos" page.
 func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
@@ -379,6 +588,7 @@ func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	userID, _ := a.currentUserID(r)
 	an, _ := a.visionAnalyzer()
 	provider := ""
 	if an != nil {
@@ -392,11 +602,20 @@ func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
 			scanI18n[strings.TrimPrefix(k, "library.scan.")] = v
 		}
 	}
+	q := r.URL.Query()
+	preset := map[string]any{
+		"furniture_id": atoiDefault(q.Get("furniture"), 0),
+		"row":          strings.ToUpper(strings.TrimSpace(q.Get("row"))),
+		"case":         atoiDefault(q.Get("case"), 0),
+		"job":          strings.TrimSpace(q.Get("job")),
+	}
 	a.renderTemplate(w, r, "library_scan", a.mergeData(r, map[string]any{
 		"ScanI18n":          scanI18n,
 		"ScanEnabled":       an != nil,
 		"ScanProvider":      provider,
 		"ScanMaxPhotos":     vision.MaxImages,
+		"ScanFurniture":     a.scanFurnitureOptions(userID),
+		"ScanPreset":        preset,
 		"MobileTopbarTitle": i18n.T(lang)["library.scan.title"],
 	}))
 }
@@ -407,103 +626,138 @@ func writeScanJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// HandleAPILibraryScan analyses uploaded photos and returns a proposal (no write).
-func (a *App) HandleAPILibraryScan(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
-	if !strings.EqualFold(r.Header.Get("X-Requested-With"), "XMLHttpRequest") {
-		writeScanJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden"})
-		return
-	}
-	an, err := a.visionAnalyzer()
-	if err != nil || an == nil {
-		writeScanJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "disabled"})
-		return
-	}
-	userID, _ := a.currentUserID(r)
-	r.Body = http.MaxBytesReader(w, r.Body, scanMaxFormBytes)
-	if err := r.ParseMultipartForm(16 << 20); err != nil {
-		writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "too_large"})
-		return
-	}
-	files := r.MultipartForm.File["photos"]
-	if len(files) == 0 {
-		writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "no_photo"})
-		return
-	}
-	if len(files) > vision.MaxImages {
-		files = files[:vision.MaxImages]
-	}
-	images := make([]vision.Image, 0, len(files))
-	for _, fh := range files {
-		if fh.Size > scanMaxPhotoBytes {
-			writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "too_large"})
-			return
-		}
-		f, err := fh.Open()
-		if err != nil {
-			writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_photo"})
-			return
-		}
-		data, err := io.ReadAll(io.LimitReader(f, scanMaxPhotoBytes+1))
-		_ = f.Close()
-		if err != nil || len(data) == 0 || len(data) > scanMaxPhotoBytes {
-			writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_photo"})
-			return
-		}
-		mt := http.DetectContentType(data)
-		switch mt {
-		case "image/jpeg", "image/png", "image/webp":
-		default:
-			writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_format"})
-			return
-		}
-		images = append(images, vision.Image{MediaType: mt, Data: data})
-	}
-
-	cands, err := a.loadScanCandidates(userID)
-	if err != nil {
-		log.Printf("[library-scan] candidates user=%d: %v", userID, err)
-		writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Minute)
-	defer cancel()
-	started := time.Now()
-	scan, err := an.Analyze(ctx, images, vision.Hints{KnownTitles: a.scanKnownTitles(cands)})
-	if err != nil {
-		log.Printf("[library-scan] analyze user=%d provider=%s: %v", userID, an.Name(), err)
-		writeScanJSON(w, http.StatusBadGateway, map[string]any{"ok": false, "error": "analysis", "detail": err.Error()})
-		return
-	}
-	res := matchScan(scan, cands)
-	res.Provider = an.Name()
-	log.Printf("[library-scan] user=%d provider=%s photos=%d rows=%d read=%d matched=%d in %s",
-		userID, an.Name(), len(images), len(res.Rows), res.Stats.Read, res.Stats.Matched, time.Since(started).Round(time.Second))
-	writeScanJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
-}
+// ---------- apply ----------
 
 type scanApplyItem struct {
 	Kind   string `json:"kind"`
 	WorkID int    `json:"work_id"`
 	// Move takes the tome out of the furniture where it is currently placed.
 	Move bool `json:"move"`
+	// Add creates the volume in the collection first (WorkID is then ignored).
+	Add *scanNewWork `json:"add,omitempty"`
+}
+
+type scanApplyTarget struct {
+	FurnitureID int64  `json:"furniture_id"`
+	Row         string `json:"row"`  // shelf label where the first scanned row goes
+	Case        int    `json:"case"` // cubby where the first scanned cubby goes (1-based)
 }
 
 type scanApplyRequest struct {
-	Name string `json:"name"`
-	Room string `json:"room"`
-	Rows []struct {
+	JobID  string           `json:"job_id"`
+	Name   string           `json:"name"`
+	Room   string           `json:"room"`
+	Target *scanApplyTarget `json:"target,omitempty"`
+	Rows   []struct {
 		Cases []struct {
 			Items []scanApplyItem `json:"items"`
 		} `json:"cases"`
 	} `json:"rows"`
 }
 
-// HandleAPILibraryScanApply creates the furniture, its shelves and the reviewed placements.
+type scanShelfRef struct {
+	id           int64
+	label        string
+	caseCount    int
+	booksPerCase int
+}
+
+// scanResolveTarget returns the shelves of the target furniture, creating it when needed.
+func (a *App) loadScanShelves(furnID int64) ([]scanShelfRef, error) {
+	rows, err := a.DB.Query(`SELECT id, label, case_count, books_per_case FROM library_shelves WHERE furniture_id = ? ORDER BY sort_order, id`, furnID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []scanShelfRef
+	for rows.Next() {
+		var s scanShelfRef
+		if err := rows.Scan(&s.id, &s.label, &s.caseCount, &s.booksPerCase); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func scanLabelUsed(shelves []scanShelfRef, label string) bool {
+	for _, s := range shelves {
+		if strings.EqualFold(s.label, label) {
+			return true
+		}
+	}
+	return false
+}
+
+// insertScanWork adds a new volume to the user's collection (or returns the existing one).
+func (a *App) insertScanWork(userID int, n *scanNewWork) (string, int, error) {
+	kind := normalizeLibraryMediaKind(n.Kind)
+	title := sanitizeTitle(n.Title)
+	if title == "" || (kind != libraryMediaManga && kind != libraryMediaBD) {
+		return "", 0, errors.New("invalid new work")
+	}
+	volume := n.Volume
+	if volume < 1 {
+		volume = 1
+	}
+	source := strings.TrimSpace(n.Source)
+	if source == "" {
+		source = "manual"
+	}
+	var ext any
+	if e := strings.TrimSpace(n.ExternalID); e != "" {
+		ext = e
+	}
+	var img any
+	if u := strings.TrimSpace(n.ImageURL); strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") {
+		img = u
+	}
+	adult := 0
+	if n.IsAdult {
+		adult = 1
+	}
+	notes := ""
+	if n.Authors != "" {
+		notes = n.Authors
+	}
+	if kind == libraryMediaManga {
+		var id int
+		err := a.DB.QueryRow(`SELECT id FROM manga_phys_works WHERE user_id = ? AND LOWER(TRIM(title)) = LOWER(TRIM(?)) AND COALESCE(tome, 0) = ? LIMIT 1`, userID, title, volume).Scan(&id)
+		if err == nil && id > 0 {
+			return kind, id, nil
+		}
+		nid, err := a.insertLibraryRowID(
+			`INSERT INTO manga_phys_works (title, tome, status, manga_type, image_path, notes, is_adult, source, external_id, user_id, updated_at)
+			 VALUES (?, ?, 'À lire', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+			title, volume, normalizeScanType(libraryMediaManga, n.Type), img, notes, adult, source, ext, userID,
+		)
+		return kind, int(nid), err
+	}
+	var id int
+	err := a.DB.QueryRow(`SELECT id FROM bd_works WHERE user_id = ? AND LOWER(TRIM(title)) = LOWER(TRIM(?)) AND COALESCE(tome, 0) = ? LIMIT 1`, userID, title, volume).Scan(&id)
+	if err == nil && id > 0 {
+		return kind, id, nil
+	}
+	nid, err := a.insertLibraryRowID(
+		`INSERT INTO bd_works (title, tome, status, bd_type, image_path, notes, is_adult, source, external_id, user_id, updated_at)
+		 VALUES (?, ?, 'À lire', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+		title, volume, normalizeScanType(libraryMediaBD, n.Type), img, notes, adult, source, ext, userID,
+	)
+	return kind, int(nid), err
+}
+
+func normalizeScanType(kind, t string) string {
+	if t == "Artbook" {
+		return t
+	}
+	if kind == libraryMediaBD {
+		return normalizeBdTypeForWrite(t)
+	}
+	return normalizeMangaPhysTypeForWrite(t)
+}
+
+// HandleAPILibraryScanApply adds the missing volumes, then places everything in a new
+// piece of furniture or in an existing one (box-by-box scans of a big bookcase).
 func (a *App) HandleAPILibraryScanApply(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -519,40 +773,73 @@ func (a *App) HandleAPILibraryScanApply(w http.ResponseWriter, r *http.Request) 
 		writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_json"})
 		return
 	}
-	name := strings.TrimSpace(body.Name)
-	if name == "" {
-		writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "name"})
-		return
-	}
-	if len([]rune(name)) > 120 {
-		name = string([]rune(name)[:120])
-	}
-	room := strings.TrimSpace(body.Room)
-	if len([]rune(room)) > 120 {
-		room = string([]rune(room)[:120])
-	}
 	if len(body.Rows) == 0 || len(body.Rows) > 20 {
 		writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "rows"})
 		return
 	}
 
-	furnID, err := a.insertLibraryRowID(
-		`INSERT INTO library_furniture (user_id, name, room_label, sort_order, updated_at)
-		 VALUES (?, ?, ?, 0, CURRENT_TIMESTAMP)`,
-		userID, name, nullIfEmpty(room),
-	)
-	if err != nil || furnID <= 0 {
-		writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
-		return
+	// Destination: a new piece of furniture, or an existing one at a given shelf / cubby.
+	var furnID int64
+	created := false
+	startRow, startCase := 0, 0
+	var shelves []scanShelfRef
+	if body.Target != nil && body.Target.FurnitureID > 0 {
+		var owner int
+		if err := a.DB.QueryRow(`SELECT user_id FROM library_furniture WHERE id = ?`, body.Target.FurnitureID).Scan(&owner); err != nil || owner != userID {
+			writeScanJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "furniture"})
+			return
+		}
+		furnID = body.Target.FurnitureID
+		var err error
+		if shelves, err = a.loadScanShelves(furnID); err != nil {
+			writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
+			return
+		}
+		startRow = len(shelves) // unknown label: new shelves below the existing ones
+		for i, s := range shelves {
+			if strings.EqualFold(s.label, strings.TrimSpace(body.Target.Row)) {
+				startRow = i
+				break
+			}
+		}
+		if body.Target.Case > 1 {
+			startCase = min(body.Target.Case, 30) - 1
+		}
+	} else {
+		name := strings.TrimSpace(body.Name)
+		if name == "" {
+			writeScanJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "name"})
+			return
+		}
+		if len([]rune(name)) > 120 {
+			name = string([]rune(name)[:120])
+		}
+		room := strings.TrimSpace(body.Room)
+		if len([]rune(room)) > 120 {
+			room = string([]rune(room)[:120])
+		}
+		id, err := a.insertLibraryRowID(
+			`INSERT INTO library_furniture (user_id, name, room_label, sort_order, updated_at)
+			 VALUES (?, ?, ?, 0, CURRENT_TIMESTAMP)`,
+			userID, name, nullIfEmpty(room),
+		)
+		if err != nil || id <= 0 {
+			writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
+			return
+		}
+		furnID, created = id, true
 	}
 	fail := func() {
-		_, _ = a.DB.Exec(`DELETE FROM library_placements WHERE shelf_id IN (SELECT id FROM library_shelves WHERE furniture_id = ?)`, furnID)
-		_, _ = a.DB.Exec(`DELETE FROM library_shelves WHERE furniture_id = ?`, furnID)
-		_, _ = a.DB.Exec(`DELETE FROM library_furniture WHERE id = ? AND user_id = ?`, furnID, userID)
+		if created {
+			_, _ = a.DB.Exec(`DELETE FROM library_placements WHERE shelf_id IN (SELECT id FROM library_shelves WHERE furniture_id = ?)`, furnID)
+			_, _ = a.DB.Exec(`DELETE FROM library_shelves WHERE furniture_id = ?`, furnID)
+			_, _ = a.DB.Exec(`DELETE FROM library_furniture WHERE id = ? AND user_id = ?`, furnID, userID)
+		}
 		writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
 	}
 
-	placed, skipped := 0, 0
+	placed, skipped, added := 0, 0, 0
+	newBD := false
 	seen := map[string]bool{}
 	for ri, row := range body.Rows {
 		cases := row.Cases
@@ -564,24 +851,63 @@ func (a *App) HandleAPILibraryScanApply(w http.ResponseWriter, r *http.Request) 
 		if len(cases) > 30 {
 			cases = cases[:30]
 		}
-		perCase := 8
+		needCases := startCase + len(cases)
+		maxItems := 0
 		for _, c := range cases {
-			perCase = max(perCase, len(c.Items))
+			maxItems = max(maxItems, len(c.Items))
 		}
-		shelfID, err := a.insertLibraryRowID(
-			`INSERT INTO library_shelves (furniture_id, label, case_count, books_per_case, sort_order) VALUES (?, ?, ?, ?, ?)`,
-			furnID, rowLabel(ri), len(cases), clampLibraryBooksPerCase(perCase), ri,
-		)
-		if err != nil || shelfID <= 0 {
-			fail()
-			return
+
+		// Find or create the target shelf.
+		si := startRow + ri
+		var shelf scanShelfRef
+		if si < len(shelves) {
+			shelf = shelves[si]
+		} else {
+			label := rowLabel(len(shelves))
+			for n := len(shelves); scanLabelUsed(shelves, label); n++ {
+				label = rowLabel(n + 1)
+			}
+			id, err := a.insertLibraryRowID(
+				`INSERT INTO library_shelves (furniture_id, label, case_count, books_per_case, sort_order) VALUES (?, ?, ?, ?, ?)`,
+				furnID, label, needCases, clampLibraryBooksPerCase(max(8, maxItems)), len(shelves),
+			)
+			if err != nil || id <= 0 {
+				fail()
+				return
+			}
+			shelf = scanShelfRef{id: id, label: label, caseCount: needCases, booksPerCase: clampLibraryBooksPerCase(max(8, maxItems))}
+			shelves = append(shelves, shelf)
+			si = len(shelves) - 1
 		}
+		if needCases > shelf.caseCount {
+			if _, err := a.DB.Exec(`UPDATE library_shelves SET case_count = ? WHERE id = ?`, needCases, shelf.id); err != nil {
+				fail()
+				return
+			}
+			shelves[si].caseCount = needCases
+		}
+
 		for ci, c := range cases {
-			pos := 0
+			caseNum := startCase + ci + 1
+			var pos int
+			_ = a.DB.QueryRow(`SELECT COALESCE(MAX(position), 0) FROM library_placements WHERE shelf_id = ? AND case_num = ?`, shelf.id, caseNum).Scan(&pos)
 			for _, it := range c.Items {
 				kind := normalizeLibraryMediaKind(it.Kind)
-				key := kind + ":" + strconv.Itoa(it.WorkID)
-				if (kind != libraryMediaManga && kind != libraryMediaBD) || seen[key] || !a.ownershipOKForLibraryWork(userID, kind, it.WorkID) {
+				workID := it.WorkID
+				if it.Add != nil {
+					k, id, err := a.insertScanWork(userID, it.Add)
+					if err != nil || id <= 0 {
+						skipped++
+						continue
+					}
+					kind, workID = k, id
+					added++
+					if kind == libraryMediaBD && it.Add.ImageURL == "" {
+						newBD = true
+					}
+				}
+				key := kind + ":" + strconv.Itoa(workID)
+				if (kind != libraryMediaManga && kind != libraryMediaBD) || seen[key] || !a.ownershipOKForLibraryWork(userID, kind, workID) {
 					skipped++
 					continue
 				}
@@ -591,18 +917,18 @@ func (a *App) HandleAPILibraryScanApply(w http.ResponseWriter, r *http.Request) 
 					table = "bd_works"
 				}
 				var tome int
-				_ = a.DB.QueryRow(`SELECT COALESCE(tome, 0) FROM `+table+` WHERE id = ? AND user_id = ?`, it.WorkID, userID).Scan(&tome)
+				_ = a.DB.QueryRow(`SELECT COALESCE(tome, 0) FROM `+table+` WHERE id = ? AND user_id = ?`, workID, userID).Scan(&tome)
 				if tome < 1 {
 					tome = 1
 				}
 				if it.Move {
-					_, _ = a.DB.Exec(`DELETE FROM library_placements WHERE user_id = ? AND media_kind = ? AND work_id = ?`, userID, kind, it.WorkID)
+					_, _ = a.DB.Exec(`DELETE FROM library_placements WHERE user_id = ? AND media_kind = ? AND work_id = ?`, userID, kind, workID)
 				}
 				pos++
 				if _, err := a.DB.Exec(
 					`INSERT INTO library_placements (user_id, shelf_id, case_num, position, media_kind, work_id, volume, updated_at)
 					 VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-					userID, shelfID, ci+1, pos, kind, it.WorkID, tome,
+					userID, shelf.id, caseNum, pos, kind, workID, tome,
 				); err != nil {
 					// Already placed in another piece of furniture (unique per tome).
 					pos--
@@ -611,13 +937,71 @@ func (a *App) HandleAPILibraryScanApply(w http.ResponseWriter, r *http.Request) 
 				}
 				placed++
 			}
+			if pos > shelves[si].booksPerCase {
+				bpc := clampLibraryBooksPerCase(pos)
+				_, _ = a.DB.Exec(`UPDATE library_shelves SET books_per_case = ? WHERE id = ?`, bpc, shelf.id)
+				shelves[si].booksPerCase = bpc
+			}
 		}
+	}
+	_, _ = a.DB.Exec(`UPDATE library_furniture SET updated_at = CURRENT_TIMESTAMP WHERE id = ?`, furnID)
+	if body.JobID != "" {
+		a.markScanJobApplied(userID, body.JobID, furnID)
+	}
+	if newBD {
+		a.scheduleBdCoverEnrichment(userID)
 	}
 	writeScanJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
 		"furniture_id": furnID,
 		"url":          pathLibraryFurniturePrefix + strconv.FormatInt(furnID, 10),
 		"placed":       placed,
+		"added":        added,
 		"skipped":      skipped,
 	})
+}
+
+// rematchScanAdds turns a proposed addition into a match when the catalogue / AI title turns
+// out to be a volume already in the collection (spine read differently from the stored title).
+func rematchScanAdds(res *scanResult, cands []scanCandidate) {
+	used := map[string]bool{}
+	for ri := range res.Rows {
+		for ci := range res.Rows[ri].Cases {
+			for _, b := range res.Rows[ri].Cases[ci].Books {
+				if b.Match != nil {
+					used[b.Match.Kind+"|"+strconv.Itoa(b.Match.WorkID)] = true
+				}
+			}
+		}
+	}
+	for ri := range res.Rows {
+		for ci := range res.Rows[ri].Cases {
+			for bi := range res.Rows[ri].Cases[ci].Books {
+				b := &res.Rows[ri].Cases[ci].Books[bi]
+				if b.Status != scanStatusAdd || b.Add == nil || b.Add.Origin == scanOriginCollection {
+					continue
+				}
+				norm := normalizeScanTitle(b.Add.Title)
+				for _, c := range cands {
+					if c.Kind != b.Add.Kind || c.Tome != b.Add.Volume {
+						continue
+					}
+					if titleSimilarity(norm, c.SeriesNorm) < scanSeriesMinSim && titleSimilarity(norm, normalizeScanTitle(c.Title)) < scanSeriesMinSim {
+						continue
+					}
+					key := c.Kind + "|" + strconv.Itoa(c.WorkID)
+					b.Add = nil
+					b.Series = c.Series
+					if used[key] {
+						b.Status = scanStatusDuplicate
+					} else {
+						used[key] = true
+						b.Status = scanStatusMatched
+						b.Match = &scanMatch{Kind: c.Kind, WorkID: c.WorkID, Title: c.Series, Volume: c.Tome, ImagePath: c.ImagePath, PlacedAt: c.PlacedAt}
+					}
+					break
+				}
+			}
+		}
+	}
 }

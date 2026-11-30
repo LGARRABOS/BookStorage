@@ -8,6 +8,7 @@ package vision
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,12 +21,34 @@ const (
 	ConfidenceLow    = "low"
 )
 
+// Kinds of volume, used to pick the collection a new volume goes to.
+const (
+	KindManga = "manga" // manga, webtoon, light novel and their artbooks
+	KindBD    = "bd"    // bande dessinée, comics and their artbooks
+	KindOther = "other" // novels, essays, anything else
+)
+
+// Formats of a volume.
+const (
+	FormatVolume  = "volume"
+	FormatOneShot = "one_shot"
+	FormatOmnibus = "omnibus"
+	FormatArtbook = "artbook"
+)
+
 // Book is one spine read on the photo.
 type Book struct {
-	// Title as read on the spine (series name, without the tome number).
+	// Title is the series (or book) the spine belongs to, identified from everything visible:
+	// series name, volume title, authors, publisher, collection design, neighbouring spines.
 	Title string `json:"title"`
+	// SpineText is the main text actually printed on the spine (may be a volume title or authors only).
+	SpineText string `json:"spine_text"`
 	// Volume is the tome number read on the spine, 0 when unreadable / absent.
 	Volume int `json:"volume"`
+	// Kind is "manga", "bd" or "other".
+	Kind string `json:"kind"`
+	// Format is "volume", "one_shot", "omnibus" or "artbook".
+	Format string `json:"format"`
 	// Confidence is "high", "medium" or "low".
 	Confidence string `json:"confidence"`
 }
@@ -62,6 +85,8 @@ type Analyzer interface {
 	// Name is a short label for logs and the UI ("anthropic", "ollama").
 	Name() string
 	Analyze(ctx context.Context, images []Image, hints Hints) (*ShelfScan, error)
+	// Identify names, from the model's own knowledge, spines no catalogue API recognised (text only).
+	Identify(ctx context.Context, items []Unresolved) ([]Identification, error)
 	// Check verifies the provider is reachable and the model available, without analysing anything.
 	Check(ctx context.Context) error
 	// Model is the model name actually used.
@@ -116,9 +141,12 @@ Describe the furniture and what is on it:
 - "rows": the shelf levels, from TOP to BOTTOM. Count every level, including empty ones.
 - For each row, "cases": the cubbies (compartments separated by vertical dividers), from LEFT to RIGHT. A shelf without vertical dividers is one single case. Include empty cubbies with an empty "books" list.
 - For each case, "books": every spine you can see, from LEFT to RIGHT, one entry per physical volume.
-  - "title": the series or book title as printed on the spine, without the volume number. If a spine is unreadable, use an empty string but still list it.
+  - "spine_text": the main text printed on the spine, as you read it (without the volume number). Some spines only show the volume's own title, or the authors / illustrator, and not the series name: copy what is written.
+  - "title": the SERIES the volume belongs to (or the book title for a standalone book), without the volume number. Identify it from everything you can see: series name, volume title, authors, publisher logo, collection design and colours, neighbouring spines of the same series. Use the title of the French edition when you know it. If you cannot identify the series, repeat "spine_text". If a spine is unreadable, use empty strings but still list it.
   - "volume": the volume number printed on the spine, or 0 if there is none or you cannot read it.
-  - "confidence": "high" when you clearly read both title and number, "medium" when partly read or inferred from neighbours of the same series, "low" when guessed.
+  - "kind": "manga" for manga, manhwa, webtoons, light novels and their artbooks; "bd" for bandes dessinées, comics, graphic novels and their artbooks; "other" for novels and any other book.
+  - "format": "artbook" for art books / illustration books / guide books, "one_shot" for a standalone single volume, "omnibus" for a multi-volume edition (intégrale, perfect, deluxe), otherwise "volume".
+  - "confidence": "high" when you clearly identified the series and read the number, "medium" when partly read or inferred from neighbours or design, "low" when guessed.
 - If several close-ups show the same cubby, do not list its books twice.
 - "notes": one short sentence about anything uncertain (glare, cropped shelf...), or an empty string.
 
@@ -158,11 +186,14 @@ func scanSchema() map[string]any {
 	book := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
+			"spine_text": map[string]any{"type": "string"},
 			"title":      map[string]any{"type": "string"},
 			"volume":     map[string]any{"type": "integer"},
+			"kind":       map[string]any{"type": "string", "enum": []string{KindManga, KindBD, KindOther}},
+			"format":     map[string]any{"type": "string", "enum": []string{FormatVolume, FormatOneShot, FormatOmnibus, FormatArtbook}},
 			"confidence": map[string]any{"type": "string", "enum": []string{ConfidenceHigh, ConfidenceMedium, ConfidenceLow}},
 		},
-		"required":             []string{"title", "volume", "confidence"},
+		"required":             []string{"spine_text", "title", "volume", "kind", "format", "confidence"},
 		"additionalProperties": false,
 	}
 	cs := map[string]any{
@@ -217,6 +248,12 @@ func normalize(s *ShelfScan) *ShelfScan {
 			for bi := range c.Books {
 				bk := &c.Books[bi]
 				bk.Title = strings.TrimSpace(bk.Title)
+				bk.SpineText = strings.TrimSpace(bk.SpineText)
+				if bk.Title == "" {
+					bk.Title = bk.SpineText
+				}
+				bk.Kind = normalizeKind(bk.Kind)
+				bk.Format = normalizeFormat(bk.Format)
 				if bk.Volume < 0 || bk.Volume > 9999 {
 					bk.Volume = 0
 				}
@@ -233,4 +270,153 @@ func normalize(s *ShelfScan) *ShelfScan {
 	}
 	s.Notes = strings.TrimSpace(s.Notes)
 	return s
+}
+
+func normalizeKind(k string) string {
+	switch strings.ToLower(strings.TrimSpace(k)) {
+	case KindBD, "comics", "comic":
+		return KindBD
+	case KindOther, "book", "novel":
+		return KindOther
+	default:
+		return KindManga
+	}
+}
+
+func normalizeFormat(f string) string {
+	switch strings.ToLower(strings.TrimSpace(f)) {
+	case FormatOneShot, "one-shot", "oneshot":
+		return FormatOneShot
+	case FormatOmnibus:
+		return FormatOmnibus
+	case FormatArtbook, "art_book", "guide":
+		return FormatArtbook
+	default:
+		return FormatVolume
+	}
+}
+
+// generator is what each provider implements: one structured call, optional images.
+type generator interface {
+	generate(ctx context.Context, images []Image, prompt string, schema map[string]any) (string, error)
+}
+
+func analyze(ctx context.Context, g generator, images []Image, hints Hints) (*ShelfScan, error) {
+	if len(images) == 0 {
+		return nil, errors.New("vision: no image")
+	}
+	if len(images) > MaxImages {
+		images = images[:MaxImages]
+	}
+	raw, err := g.generate(ctx, images, buildPrompt(len(images), hints), scanSchema())
+	if err != nil {
+		return nil, err
+	}
+	return decodeScan(raw)
+}
+
+// ---------- last-resort identification ----------
+
+// MaxUnresolved caps one identification request.
+const MaxUnresolved = 80
+
+// Unresolved is a spine no collection entry nor catalogue API matched.
+type Unresolved struct {
+	SpineText string `json:"spine_text"`
+	Title     string `json:"title"`
+	Volume    int    `json:"volume"`
+	Kind      string `json:"kind"`
+	Format    string `json:"format"`
+}
+
+// Identification is the model's answer for one Unresolved item (same index).
+type Identification struct {
+	Index   int    `json:"index"`
+	Found   bool   `json:"found"`
+	Title   string `json:"title"`
+	Authors string `json:"authors"`
+	Kind    string `json:"kind"`
+	Format  string `json:"format"`
+}
+
+func identifySchema() map[string]any {
+	item := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"index":   map[string]any{"type": "integer"},
+			"found":   map[string]any{"type": "boolean"},
+			"title":   map[string]any{"type": "string"},
+			"authors": map[string]any{"type": "string"},
+			"kind":    map[string]any{"type": "string", "enum": []string{KindManga, KindBD, KindOther}},
+			"format":  map[string]any{"type": "string", "enum": []string{FormatVolume, FormatOneShot, FormatOmnibus, FormatArtbook}},
+		},
+		"required":             []string{"index", "found", "title", "authors", "kind", "format"},
+		"additionalProperties": false,
+	}
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"items": map[string]any{"type": "array", "items": item},
+		},
+		"required":             []string{"items"},
+		"additionalProperties": false,
+	}
+}
+
+func buildIdentifyPrompt(items []Unresolved) string {
+	var b strings.Builder
+	b.WriteString(`These book spines were read on a photo of a personal bookcase (mostly manga and bandes dessinées, but also artbooks and other books). Online catalogues (AniList, MangaDex, Open Library) did not recognise them.
+
+For each item, use your own knowledge to identify the published work:
+- "found": true only if you recognise a real published book or series; false otherwise (do not invent).
+- "title": the series or book title, preferably as published in French, without the volume number.
+- "authors": the author(s) / illustrator(s) if you know them, otherwise an empty string.
+- "kind": "manga", "bd" or "other" (same meaning as below).
+- "format": "artbook", "one_shot", "omnibus" or "volume".
+Return one entry per item, with the same "index".
+
+Items (kind: manga = manga/webtoon/light novel, bd = bande dessinée/comics, other = anything else):
+`)
+	for i, it := range items {
+		fmt.Fprintf(&b, "%d. spine text: %q; first guess: %q; volume: %d; kind: %s; format: %s\n", i, it.SpineText, it.Title, it.Volume, it.Kind, it.Format)
+	}
+	return b.String()
+}
+
+func identify(ctx context.Context, g generator, items []Unresolved) ([]Identification, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+	if len(items) > MaxUnresolved {
+		items = items[:MaxUnresolved]
+	}
+	raw, err := g.generate(ctx, nil, buildIdentifyPrompt(items), identifySchema())
+	if err != nil {
+		return nil, err
+	}
+	raw = strings.TrimSpace(raw)
+	raw = strings.TrimPrefix(raw, "```json")
+	raw = strings.TrimPrefix(raw, "```")
+	raw = strings.TrimSuffix(raw, "```")
+	var out struct {
+		Items []Identification `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &out); err != nil {
+		return nil, fmt.Errorf("vision: invalid JSON answer: %w", err)
+	}
+	res := make([]Identification, 0, len(out.Items))
+	for _, id := range out.Items {
+		if id.Index < 0 || id.Index >= len(items) {
+			continue
+		}
+		id.Title = strings.TrimSpace(id.Title)
+		id.Authors = strings.TrimSpace(id.Authors)
+		id.Kind = normalizeKind(id.Kind)
+		id.Format = normalizeFormat(id.Format)
+		if id.Title == "" {
+			id.Found = false
+		}
+		res = append(res, id)
+	}
+	return res, nil
 }

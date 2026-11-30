@@ -1,0 +1,55 @@
+{{ define "admin_scans" }}
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {{template "site_head_icons" .}}
+    <title>{{ t .T "admin.scans.title" }} - BookStorage</title>
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/mobile.css">
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <link rel="stylesheet" href="/static/css/pages/admin-scans.css?v=1">
+    <script src="/static/js/appearance-init.js"></script>
+</head>
+<body>
+    {{ template "hub_topbar" . }}
+    {{ template "admin_update_banner" . }}
+    <main class="page-body">
+        <div class="container content-card">
+            <section class="page-section">
+                <header class="section-header">
+                    <h1>{{ t .T "admin.scans.title" }}</h1>
+                    {{ template "admin_tabs" . }}
+                </header>
+                <div class="scans-admin" id="scans-admin"
+                     data-i18n="{{ toJSON .ScanI18n }}"
+                     data-jobs="{{ toJSON .ScanJobs }}"
+                     data-me="{{ .ScanUserID }}">
+                    <p class="scans-intro">{{ t .T "admin.scans.intro" }}</p>
+                    <div class="scans-kpis" id="scans-kpis" aria-live="polite"></div>
+                    <p class="scans-empty" id="scans-empty" hidden>{{ t .T "admin.scans.empty" }}</p>
+                    <div class="scans-table-wrap">
+                        <table class="scans-table" id="scans-table" hidden>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ t .T "admin.scans.col_created" }}</th>
+                                    <th scope="col">{{ t .T "admin.scans.col_user" }}</th>
+                                    <th scope="col">{{ t .T "admin.scans.col_state" }}</th>
+                                    <th scope="col">{{ t .T "admin.scans.col_result" }}</th>
+                                    <th scope="col"><span class="visually-hidden">{{ t .T "admin.scans.col_actions" }}</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="scans-body"></tbody>
+                        </table>
+                    </div>
+                    <p class="scans-meta" id="scans-updated"></p>
+                </div>
+            </section>
+        </div>
+    </main>
+    <script src="/static/js/appearance.js"></script>
+    <script src="/static/js/admin-scans.js?v=1"></script>
+</body>
+</html>
+{{ end }}

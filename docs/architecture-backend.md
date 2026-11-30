@@ -89,11 +89,13 @@ Meubles, étagères et rangements des tomes physiques (manga papier et BD).
 | `handlers_library.go` | Pages (accueil, meuble, configuration, non rangés) |
 | `handlers_library_api.go` | API JSON des rangements (`/api/library/...`) |
 | `library_row.go` | Types ligne DB |
-| `library_scan.go` | Scan par photo : appel à `internal/vision`, rapprochement des titres, création du meuble |
+| `library_scan.go` | Scan par photo : rapprochement avec la collection, page de revue, validation (ajout des tomes manquants, rangement dans un meuble neuf ou existant à partir d'une étagère / case) |
+| `library_scan_jobs.go` | File des scans (`library_scan_jobs`, `library_scan_photos`) : un worker traite les scans un par un, reprise après redémarrage, API `/api/library/scan/jobs`, Admin › File de scans |
+| `library_scan_resolve.go` | Recherche des tranches inconnues : AniList → MangaDex (manga), Open Library (BD), attente et nouvel essai sur limite d'API, cache 24 h ; puis identification par l'IA en dernier recours |
 | `admin_vision.go` | Admin › Scan photo : réglages du fournisseur (priorité sur les variables d'environnement), test de connexion |
 | `app_settings.go` | Table clé/valeur `app_settings` pour les réglages d'instance modifiables depuis l'admin |
 
-Côté front : `static/js/library-grid.js` / `library-edit.js` (pages), `library-scene.js` (vue 3D, module ES chargé à la demande, repli sur la vue CSS) et `library-scan.js` (scan par photo).
+Côté front : `static/js/library-grid.js` / `library-edit.js` (pages), `library-scene.js` (vue 3D, module ES chargé à la demande, repli sur la vue CSS) et `library-scan.js` (scan par photo, liste des scans en cours), `admin-scans.js` (file d'attente côté admin).
 three.js est embarqué dans `static/lib/three/` (pas de CDN, compatible avec la CSP `script-src 'self'`).
 
 `internal/vision` expose une interface `Analyzer` avec deux implémentations (`anthropic.go`, `ollama.go`) choisies par `BOOKSTORAGE_VISION_PROVIDER`. Les tests du serveur injectent un faux analyseur via `visionOverride`.

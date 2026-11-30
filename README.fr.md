@@ -63,7 +63,14 @@ Checklist post-install : changer le mot de passe superadmin si besoin, activer H
 
 ### Scan de bibliothèque par photo (optionnel)
 
-La bibliothèque physique peut créer un meuble à partir de photos : un modèle de vision lit les tranches, BookStorage les rapproche de votre collection, et vous validez le résultat en 3D avant tout enregistrement. Désactivé tant qu'aucun fournisseur n'est configuré.
+La bibliothèque physique peut créer ou compléter un meuble à partir de photos. Désactivé tant qu'aucun fournisseur n'est configuré.
+
+1. Un modèle de vision lit les tranches. Quand le nom de la série n'y figure pas, il la reconnaît grâce au titre du tome, aux auteurs, à l'éditeur ou au design.
+2. BookStorage les rapproche de votre collection. Les tomes que vous n'avez pas encore sont cherchés sur AniList et MangaDex (manga) ou Open Library (BD), puis proposés à l'ajout.
+3. Seul ce qu'aucun catalogue ne connaît (artbooks, éditions rares) repart vers le modèle, en dernier recours, et est marqué « à vérifier ».
+4. Vous validez le résultat en 3D. La validation ajoute les tomes manquants à la collection et range le tout.
+
+Les scans passent par une file d'attente en arrière-plan qui respecte les limites de chaque API (le scan patiente puis reprend seul). Ils sont enregistrés sur le serveur : vous pouvez prendre les photos avec votre téléphone et les valider plus tard depuis l'ordinateur. Un grand meuble peut être photographié case par case : chaque scan se range dans un meuble existant à partir d'une étagère et d'une case, et les étagères ou cases manquantes sont créées. Les administrateurs suivent la file dans **Administration › File de scans**.
 
 | Variable | Description |
 |----------|-------------|

@@ -7,8 +7,11 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
+	"time"
 
+	"bookstorage/internal/catalog"
 	"bookstorage/internal/vision"
 )
 
@@ -26,40 +29,48 @@ func TestTitleSimilarity(t *testing.T) {
 
 func TestMatchScan(t *testing.T) {
 	cands := []scanCandidate{
-		{Kind: libraryMediaManga, WorkID: 1, Series: "One Piece", Tome: 1},
-		{Kind: libraryMediaManga, WorkID: 2, Series: "One Piece", Tome: 2, PlacedAt: "Salon · A1-1"},
+		{Kind: libraryMediaManga, WorkID: 1, Series: "One Piece", Title: "One Piece", Tome: 1, Type: "Manga"},
+		{Kind: libraryMediaManga, WorkID: 2, Series: "One Piece", Title: "One Piece", Tome: 2, Type: "Manga", PlacedAt: "Salon · A1-1"},
 	}
 	for i := range cands {
 		cands[i].SeriesNorm = normalizeScanTitle(cands[i].Series)
 	}
 	scan := &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{
-		{Title: "ONE PIECE", Volume: 1},
-		{Title: "One Piece", Volume: 2},
-		{Title: "One Piece", Volume: 1}, // same tome twice
-		{Title: "One Piece", Volume: 9}, // not owned
-		{Title: "One Piece", Volume: 0}, // unreadable number
-		{Title: "Inconnu total", Volume: 4},
+		{Title: "ONE PIECE", Volume: 1, Kind: vision.KindManga},
+		{Title: "One Piece", Volume: 2, Kind: vision.KindManga},
+		{Title: "One Piece", Volume: 1, Kind: vision.KindManga}, // same tome twice
+		{Title: "One Piece", Volume: 9, Kind: vision.KindManga}, // not owned: added from the series
+		{Title: "One Piece", Volume: 0, Kind: vision.KindManga}, // unreadable number
+		{Title: "Inconnu total", Volume: 4, Kind: vision.KindManga},
 	}}}}}}
 	res := matchScan(scan, cands)
 	got := []string{}
 	for _, b := range res.Rows[0].Cases[0].Books {
 		got = append(got, b.Status)
 	}
-	want := []string{scanStatusMatched, scanStatusMatched, scanStatusDuplicate, scanStatusNotOwned, scanStatusVolumeUnknown, scanStatusUnknown}
+	want := []string{scanStatusMatched, scanStatusMatched, scanStatusDuplicate, scanStatusAdd, scanStatusVolumeUnknown, scanStatusUnknown}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("statuses=%v want %v", got, want)
 		}
 	}
-	if res.Stats.Read != 6 || res.Stats.Matched != 2 || res.Rows[0].Label != "A" {
+	if res.Stats.Read != 6 || res.Stats.Matched != 2 || res.Stats.ToAdd != 1 || res.Rows[0].Label != "A" {
 		t.Fatalf("stats=%+v label=%s", res.Stats, res.Rows[0].Label)
 	}
 	if m := res.Rows[0].Cases[0].Books[1].Match; m == nil || m.WorkID != 2 || m.PlacedAt == "" {
 		t.Fatalf("match=%+v", m)
 	}
+	if add := res.Rows[0].Cases[0].Books[3].Add; add == nil || add.Origin != scanOriginCollection || add.Volume != 9 || add.Title != "One Piece" || add.Kind != libraryMediaManga {
+		t.Fatalf("add=%+v", add)
+	}
 }
 
-type fakeAnalyzer struct{ scan *vision.ShelfScan }
+type fakeAnalyzer struct {
+	scan *vision.ShelfScan
+	ids  []vision.Identification
+	mu   *sync.Mutex
+	seen *[]vision.Unresolved
+}
 
 func (f fakeAnalyzer) Name() string                { return "fake" }
 func (f fakeAnalyzer) Model() string               { return "fake-model" }
@@ -67,17 +78,115 @@ func (f fakeAnalyzer) Check(context.Context) error { return nil }
 func (f fakeAnalyzer) Analyze(context.Context, []vision.Image, vision.Hints) (*vision.ShelfScan, error) {
 	return f.scan, nil
 }
+func (f fakeAnalyzer) Identify(_ context.Context, items []vision.Unresolved) ([]vision.Identification, error) {
+	if f.seen != nil {
+		f.mu.Lock()
+		*f.seen = append(*f.seen, items...)
+		f.mu.Unlock()
+	}
+	return f.ids, nil
+}
+
+// stubCatalogs replaces the online catalogues for the duration of a test.
+func stubCatalogs(t *testing.T, anilist func(string, int) ([]catalog.AnilistResult, error), openlib func(string, int) ([]catalog.OpenLibraryBdResult, error)) {
+	t.Helper()
+	oldA, oldM, oldO, oldW := scanSearchAnilist, scanSearchMangaDex, scanSearchOpenLibrary, scanRateLimitWait
+	scanSearchAnilist = anilist
+	scanSearchMangaDex = func(string, int) ([]catalog.CatalogMediaHit, error) { return nil, nil }
+	scanSearchOpenLibrary = openlib
+	scanRateLimitWait = time.Millisecond
+	scanLookupCache.Lock()
+	scanLookupCache.m = map[string]scanLookupCached{}
+	scanLookupCache.Unlock()
+	t.Cleanup(func() {
+		scanSearchAnilist, scanSearchMangaDex, scanSearchOpenLibrary, scanRateLimitWait = oldA, oldM, oldO, oldW
+		scanLookupCache.Lock()
+		scanLookupCache.m = map[string]scanLookupCached{}
+		scanLookupCache.Unlock()
+	})
+}
+
+func TestResolveScanUnknowns(t *testing.T) {
+	db, s := openTestDB(t)
+	app := &App{Settings: s, DB: db}
+	anilistCalls := 0
+	stubCatalogs(t,
+		func(q string, _ int) ([]catalog.AnilistResult, error) {
+			anilistCalls++
+			if anilistCalls == 1 {
+				return nil, catalog.ErrAnilistRateLimit // first call: wait then retry
+			}
+			if normalizeScanTitle(q) == "partners 2 0" {
+				return []catalog.AnilistResult{{ID: 77, Title: "Partners 2.0", ImageURL: "https://img/p.jpg"}}, nil
+			}
+			return nil, nil
+		},
+		func(q string, _ int) ([]catalog.OpenLibraryBdResult, error) {
+			if normalizeScanTitle(q) == "blacksad" {
+				return []catalog.OpenLibraryBdResult{{ID: "OL1W", Title: "Blacksad", ImageURL: "https://img/b.jpg"}}, nil
+			}
+			return nil, nil
+		},
+	)
+	var seen []vision.Unresolved
+	an := fakeAnalyzer{mu: &sync.Mutex{}, seen: &seen, ids: []vision.Identification{
+		{Index: 0, Found: true, Title: "Artbook Mystère", Authors: "Someone", Kind: vision.KindManga, Format: vision.FormatArtbook},
+		{Index: 5, Found: true, Title: "out of range"},
+	}}
+	scan := &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{
+		{Title: "Partners 2.0", Volume: 1, Kind: vision.KindManga, Format: vision.FormatVolume},
+		{Title: "Partners 2.0", Volume: 2, Kind: vision.KindManga, Format: vision.FormatVolume},
+		{Title: "Partners 2.0", Volume: 0, Kind: vision.KindManga, Format: vision.FormatVolume},
+		{Title: "Blacksad", Volume: 3, Kind: vision.KindBD, Format: vision.FormatVolume},
+		{Title: "Mystere Artworks", SpineText: "MYSTERE ARTWORKS", Kind: vision.KindManga, Format: vision.FormatArtbook},
+	}}}}}}
+	res := matchScan(scan, nil)
+	app.resolveScanUnknowns(context.Background(), "", &res, an)
+	recountScan(&res)
+	books := res.Rows[0].Cases[0].Books
+	wantStatus := []string{scanStatusAdd, scanStatusAdd, scanStatusVolumeUnknown, scanStatusAdd, scanStatusAdd}
+	for i, w := range wantStatus {
+		if books[i].Status != w {
+			t.Fatalf("book %d status=%s want %s (%+v)", i, books[i].Status, w, books[i])
+		}
+	}
+	if a := books[0].Add; a.Origin != scanOriginAnilist || a.Source != "anilist" || a.ExternalID != "77" || a.ImageURL == "" || a.Volume != 1 {
+		t.Fatalf("anilist add=%+v", a)
+	}
+	if a := books[3].Add; a.Origin != scanOriginOpenLibrary || a.Kind != libraryMediaBD || a.ExternalID != "" {
+		t.Fatalf("openlibrary add=%+v", a)
+	}
+	if a := books[4].Add; a.Origin != scanOriginAI || a.Title != "Artbook Mystère" || a.Volume != 1 || a.Type != "Artbook" || a.Authors != "Someone" {
+		t.Fatalf("ai add=%+v", a)
+	}
+	if len(seen) != 1 || seen[0].SpineText != "MYSTERE ARTWORKS" {
+		t.Fatalf("only the spine no API knows should reach the AI, got %+v", seen)
+	}
+	if anilistCalls < 2 {
+		t.Fatalf("rate limit should be retried, calls=%d", anilistCalls)
+	}
+	if res.Stats.APIFound != 3 || res.Stats.AIFound != 1 || res.Stats.ToAdd != 4 {
+		t.Fatalf("stats=%+v", res.Stats)
+	}
+}
 
 // A 1x1 PNG.
 var tinyPNG = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0d, 0x0a, 0x2d, 0xb4, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82}
 
-func TestLibraryScanAPI(t *testing.T) {
+func TestLibraryScanJobFlow(t *testing.T) {
 	db, s := openTestDB(t)
 	app := &App{Settings: s, DB: db}
 	if _, err := db.Exec(`INSERT INTO manga_phys_works (title, tome, status, manga_type, user_id, updated_at) VALUES ('Naruto', 3, 'En cours', 'Manga', 1, CURRENT_TIMESTAMP)`); err != nil {
 		t.Fatal(err)
 	}
-	visionOverride = fakeAnalyzer{scan: &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{{Title: "Naruto", Volume: 3, Confidence: "high"}}}}}}}}
+	stubCatalogs(t,
+		func(string, int) ([]catalog.AnilistResult, error) { return nil, nil },
+		func(string, int) ([]catalog.OpenLibraryBdResult, error) { return nil, nil },
+	)
+	visionOverride = fakeAnalyzer{scan: &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{
+		{Title: "Naruto", Volume: 3, Kind: vision.KindManga, Confidence: "high"},
+		{Title: "Naruto", Volume: 4, Kind: vision.KindManga, Confidence: "high"},
+	}}}}}}}
 	t.Cleanup(func() { visionOverride = nil })
 
 	var buf bytes.Buffer
@@ -87,35 +196,86 @@ func TestLibraryScanAPI(t *testing.T) {
 	_ = mw.Close()
 	session := mustCreateSession(t, app, 1)
 
-	// Missing X-Requested-With is refused.
-	req := httptest.NewRequest(http.MethodPost, pathAPILibraryScan, bytes.NewReader(buf.Bytes()))
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "session", Value: session})
-	rec := httptest.NewRecorder()
-	app.HandleAPILibraryScan(rec, req)
-	if rec.Code != http.StatusForbidden {
+	post := func(withHeader bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, pathAPILibraryScan, bytes.NewReader(buf.Bytes()))
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		if withHeader {
+			req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		}
+		req.AddCookie(&http.Cookie{Name: "session", Value: session})
+		rec := httptest.NewRecorder()
+		app.HandleAPILibraryScan(rec, req)
+		return rec
+	}
+	if rec := post(false); rec.Code != http.StatusForbidden {
 		t.Fatalf("no header: status=%d", rec.Code)
 	}
+	rec := post(true)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		OK  bool        `json:"ok"`
+		Job scanJobView `json:"job"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || !created.OK || created.Job.ID == "" {
+		t.Fatalf("create=%s", rec.Body.String())
+	}
 
-	req = httptest.NewRequest(http.MethodPost, pathAPILibraryScan, bytes.NewReader(buf.Bytes()))
-	req.Header.Set("Content-Type", mw.FormDataContentType())
+	// The worker processes the job in the background: wait for the review state.
+	var job scanJobView
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var err error
+		job, err = app.getScanJob(1, created.Job.ID, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if job.State == scanStateReady || job.State == scanStateFailed || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if job.State != scanStateReady || job.Result == nil {
+		t.Fatalf("job=%+v", job)
+	}
+	books := job.Result.Rows[0].Cases[0].Books
+	if books[0].Status != scanStatusMatched || books[0].Match.WorkID != 1 || books[1].Status != scanStatusAdd {
+		t.Fatalf("books=%+v", books)
+	}
+	var photos int
+	_ = db.QueryRow(`SELECT COUNT(*) FROM library_scan_photos WHERE job_id = ?`, job.ID).Scan(&photos)
+	if photos != 0 {
+		t.Fatalf("photos should be deleted once read, got %d", photos)
+	}
+	// Another user cannot read it.
+	if _, err := app.getScanJob(2, job.ID, false); err == nil {
+		t.Fatal("job visible to another user")
+	}
+
+	// Validate: Naruto 3 is placed, Naruto 4 is added to the collection then placed.
+	body, _ := json.Marshal(map[string]any{"job_id": job.ID, "name": "Billy", "rows": []any{map[string]any{"cases": []any{map[string]any{"items": []any{
+		map[string]any{"kind": "manga", "work_id": books[0].Match.WorkID},
+		map[string]any{"add": books[1].Add},
+	}}}}}})
+	req := httptest.NewRequest(http.MethodPost, pathAPILibraryScanApply, bytes.NewReader(body))
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.AddCookie(&http.Cookie{Name: "session", Value: session})
 	rec = httptest.NewRecorder()
-	app.HandleAPILibraryScan(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	app.HandleAPILibraryScanApply(rec, req)
+	var out map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != http.StatusOK || out["placed"].(float64) != 2 || out["added"].(float64) != 1 {
+		t.Fatalf("apply status=%d body=%s", rec.Code, rec.Body.String())
 	}
-	var out struct {
-		OK     bool       `json:"ok"`
-		Result scanResult `json:"result"`
+	var n4 int
+	_ = db.QueryRow(`SELECT COUNT(*) FROM manga_phys_works WHERE user_id = 1 AND title = 'Naruto' AND tome = 4`).Scan(&n4)
+	if n4 != 1 {
+		t.Fatalf("Naruto 4 should have been added, count=%d", n4)
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
-	}
-	b := out.Result.Rows[0].Cases[0].Books[0]
-	if !out.OK || out.Result.Provider != "fake" || b.Status != scanStatusMatched || b.Match.WorkID != 1 {
-		t.Fatalf("result=%+v", out.Result)
+	job, _ = app.getScanJob(1, job.ID, false)
+	if job.State != scanStateApplied || job.FurnitureID == 0 {
+		t.Fatalf("job after apply=%+v", job)
 	}
 }
 
@@ -160,8 +320,9 @@ func TestLibraryScanApply(t *testing.T) {
 	if out["placed"].(float64) != 2 || out["skipped"].(float64) != 2 {
 		t.Fatalf("first apply=%v", out)
 	}
+	kallax := out["furniture_id"]
 	var shelves int
-	_ = db.QueryRow(`SELECT COUNT(*) FROM library_shelves WHERE furniture_id = ?`, out["furniture_id"]).Scan(&shelves)
+	_ = db.QueryRow(`SELECT COUNT(*) FROM library_shelves WHERE furniture_id = ?`, kallax).Scan(&shelves)
 	if shelves != 2 {
 		t.Fatalf("shelves=%d", shelves)
 	}
@@ -175,5 +336,67 @@ func TestLibraryScanApply(t *testing.T) {
 	_ = db.QueryRow(`SELECT f.name FROM library_placements p JOIN library_shelves s ON s.id = p.shelf_id JOIN library_furniture f ON f.id = s.furniture_id WHERE p.work_id = 2`).Scan(&fname)
 	if fname != "Billy" {
 		t.Fatalf("work 2 should have moved to Billy, got %q", fname)
+	}
+
+	// Box by box: a scan of 2 rows lands in Kallax starting at shelf B, cubby 3.
+	// Row B grows to 3 cubbies, a new row C is created below.
+	add := func(title string, vol int) map[string]any {
+		return map[string]any{"add": map[string]any{"kind": "bd", "title": title, "volume": vol, "type": "BD", "origin": "openlibrary"}}
+	}
+	out = apply(map[string]any{"target": map[string]any{"furniture_id": kallax, "row": "B", "case": 3}, "rows": []any{
+		map[string]any{"cases": []any{map[string]any{"items": []any{add("Blacksad", 1), add("Blacksad", 2)}}}},
+		map[string]any{"cases": []any{map[string]any{"items": []any{add("Blacksad", 3)}}}},
+	}})
+	if out["placed"].(float64) != 3 || out["added"].(float64) != 3 || out["furniture_id"] != kallax {
+		t.Fatalf("target apply=%v", out)
+	}
+	type shelf struct {
+		label string
+		cases int
+	}
+	rows, err := db.Query(`SELECT label, case_count FROM library_shelves WHERE furniture_id = ? ORDER BY sort_order, id`, kallax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []shelf
+	for rows.Next() {
+		var sh shelf
+		_ = rows.Scan(&sh.label, &sh.cases)
+		got = append(got, sh)
+	}
+	_ = rows.Close()
+	if len(got) != 3 || got[1].label != "B" || got[1].cases < 3 || got[2].label != "C" || got[2].cases < 3 {
+		t.Fatalf("shelves after target apply=%+v", got)
+	}
+	var where string
+	_ = db.QueryRow(`SELECT s.label || p.case_num FROM library_placements p JOIN library_shelves s ON s.id = p.shelf_id
+		JOIN bd_works w ON w.id = p.work_id AND p.media_kind = 'bd' WHERE w.title = 'Blacksad' AND w.tome = 3`).Scan(&where)
+	if where != "C3" {
+		t.Fatalf("Blacksad 3 should be in C3, got %q", where)
+	}
+
+	// A furniture of another user is refused.
+	b, _ := json.Marshal(map[string]any{"target": map[string]any{"furniture_id": 9999, "row": "A", "case": 1}, "rows": []any{map[string]any{"cases": []any{map[string]any{"items": []any{item(1, true)}}}}}})
+	req := httptest.NewRequest(http.MethodPost, pathAPILibraryScanApply, bytes.NewReader(b))
+	req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	req.AddCookie(&http.Cookie{Name: "session", Value: session})
+	rec := httptest.NewRecorder()
+	app.HandleAPILibraryScanApply(rec, req)
+	if rec.Code == http.StatusOK {
+		t.Fatalf("foreign furniture accepted: %s", rec.Body.String())
+	}
+}
+
+func TestRematchScanAdds(t *testing.T) {
+	cands := []scanCandidate{{Kind: libraryMediaManga, WorkID: 5, Series: "Ken Sugimori Works", Title: "Ken Sugimori Works", Tome: 1}}
+	cands[0].SeriesNorm = normalizeScanTitle(cands[0].Series)
+	res := scanResult{Rows: []scanRowOut{{Cases: []scanCaseOut{{Books: []scanBookOut{
+		{Status: scanStatusAdd, Add: &scanNewWork{Kind: libraryMediaManga, Title: "Ken Sugimori Works", Volume: 1, Origin: scanOriginAI}},
+		{Status: scanStatusAdd, Add: &scanNewWork{Kind: libraryMediaManga, Title: "Autre", Volume: 1, Origin: scanOriginAnilist}},
+	}}}}}}
+	rematchScanAdds(&res, cands)
+	books := res.Rows[0].Cases[0].Books
+	if books[0].Status != scanStatusMatched || books[0].Match == nil || books[0].Match.WorkID != 5 || books[1].Status != scanStatusAdd {
+		t.Fatalf("books=%+v", books)
 	}
 }
