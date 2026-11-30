@@ -27,6 +27,13 @@
     pick: root.getAttribute("data-i18n-pick") || "Pick a cubby",
     panelTitle: root.getAttribute("data-i18n-panel-title") || "Slot",
     volumes: root.getAttribute("data-i18n-volumes") || "volumes",
+    move: root.getAttribute("data-i18n-move") || "Move",
+    moveTo: root.getAttribute("data-i18n-move-to") || "Move to",
+    ok: root.getAttribute("data-i18n-ok") || "OK",
+    merge: root.getAttribute("data-i18n-merge") || "Merge into cubby",
+    mergeBtn: root.getAttribute("data-i18n-merge-btn") || "Merge",
+    mergeHint: root.getAttribute("data-i18n-merge-hint") || "",
+    merged: root.getAttribute("data-i18n-merged") || "{n} moved to {c}",
   };
 
   var SPINE_COLORS = [
@@ -426,14 +433,85 @@
         esc(i18n.down) +
         "</button>";
       html +=
+        '<button type="button" class="btn btn-secondary btn-sm" data-move-open="' +
+        p.id +
+        '">' +
+        esc(i18n.move) +
+        "</button>";
+      html +=
         '<button type="button" class="btn btn-danger btn-sm" data-remove="' +
         p.id +
         '">' +
         esc(i18n.remove) +
         "</button>";
-      html += "</div></div>";
+      html += "</div>";
+      html +=
+        '<div class="library-move-row" data-move-row="' +
+        p.id +
+        '" hidden><label><span>' +
+        esc(i18n.moveTo) +
+        '</span><select data-move-target="' +
+        p.id +
+        '">' +
+        caseOptions() +
+        '</select></label><button type="button" class="btn btn-primary btn-sm" data-move-go="' +
+        p.id +
+        '">' +
+        esc(i18n.ok) +
+        "</button></div>";
+      html += "</div>";
     });
+    html +=
+      '<div class="library-merge"><label><span>' +
+      esc(i18n.merge) +
+      '</span><select id="library-merge-target">' +
+      caseOptions() +
+      '</select></label><button type="button" class="btn btn-secondary btn-sm" id="library-merge-go">' +
+      esc(i18n.mergeBtn) +
+      "</button>" +
+      (i18n.mergeHint ? "<small>" + esc(i18n.mergeHint) + "</small>" : "") +
+      "</div>";
     panelList.innerHTML = html;
+    panelList.querySelectorAll("[data-move-open]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var row = panelList.querySelector('[data-move-row="' + btn.getAttribute("data-move-open") + '"]');
+        if (row) row.hidden = !row.hidden;
+      });
+    });
+    panelList.querySelectorAll("[data-move-go]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-move-go");
+        var sel = panelList.querySelector('[data-move-target="' + id + '"]');
+        var t = parseTarget(sel && sel.value);
+        if (!t) return;
+        patchPlacement(parseInt(id, 10), { shelf_id: t.shelfId, case_num: t.caseNum });
+      });
+    });
+    var mergeGo = document.getElementById("library-merge-go");
+    if (mergeGo) {
+      mergeGo.addEventListener("click", function () {
+        var t = parseTarget(document.getElementById("library-merge-target").value);
+        if (!t || !state.active) return;
+        mergeGo.disabled = true;
+        var from = state.active;
+        fetch("/api/library/cases/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+          body: JSON.stringify({ from_shelf_id: from.shelfId, from_case: from.caseNum, to_shelf_id: t.shelfId, to_case: t.caseNum }),
+        })
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function () {
+            return load().then(function () {
+              openCase(t.shelfId, t.caseNum, t.label);
+            });
+          })
+          .catch(function () {
+            mergeGo.disabled = false;
+          });
+      });
+    }
     panelList.querySelectorAll("[data-move]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         patchPlacement(parseInt(btn.getAttribute("data-id"), 10), {
@@ -446,6 +524,31 @@
         deletePlacement(parseInt(btn.getAttribute("data-remove"), 10));
       });
     });
+  }
+
+  // Every other cubby of this bookcase, as <option value="shelfId:caseNum">A3</option>.
+  function caseOptions() {
+    var html = "";
+    state.shelves.forEach(function (s) {
+      for (var c = 1; c <= s.case_count; c++) {
+        if (state.active && s.id === state.active.shelfId && c === state.active.caseNum) continue;
+        var n = placementsInCase(s.id, c).length;
+        html +=
+          '<option value="' + s.id + ":" + c + '">' + esc(caseCode(s.label, c)) + (n ? " (" + n + ")" : "") + "</option>";
+      }
+    });
+    return html;
+  }
+
+  function parseTarget(v) {
+    var m = /^(\d+):(\d+)$/.exec(v || "");
+    if (!m) return null;
+    var shelfId = +m[1];
+    var label = "";
+    state.shelves.forEach(function (s) {
+      if (s.id === shelfId) label = s.label;
+    });
+    return { shelfId: shelfId, caseNum: +m[2], label: label };
   }
 
   function load() {

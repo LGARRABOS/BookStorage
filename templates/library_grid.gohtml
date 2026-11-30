@@ -9,7 +9,7 @@
     <title>{{ .Furniture.Name }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=13">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=14">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -25,7 +25,13 @@
              data-i18n-down="{{ t .T "library.case.down" }}"
              data-i18n-pick="{{ t .T "library.iso.pick" }}"
              data-i18n-panel-title="{{ t .T "library.iso.panel_title" }}"
-             data-i18n-volumes="{{ t .T "library.furniture.volumes" }}">
+             data-i18n-volumes="{{ t .T "library.furniture.volumes" }}"
+             data-i18n-move="{{ t .T "library.case.move" }}"
+             data-i18n-move-to="{{ t .T "library.case.move_to" }}"
+             data-i18n-ok="{{ t .T "library.case.move_ok" }}"
+             data-i18n-merge="{{ t .T "library.case.merge" }}"
+             data-i18n-merge-btn="{{ t .T "library.case.merge_btn" }}"
+             data-i18n-merge-hint="{{ t .T "library.case.merge_hint" }}">
 
             <section class="library-iso-main">
                 <header class="library-iso-header">
@@ -93,7 +99,7 @@
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
-    <script src="/static/js/library-grid.js?v=11"></script>
+    <script src="/static/js/library-grid.js?v=12"></script>
 </body>
 </html>
 {{ end }}

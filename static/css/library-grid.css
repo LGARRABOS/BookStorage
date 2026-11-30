@@ -2020,3 +2020,61 @@ body.library-iso-body .library-scan-page h1 {
 .library-case-scan[hidden] {
   display: none !important;
 }
+
+/* Move a volume / merge a cubby (case panel) */
+.library-placement-item {
+  flex-wrap: wrap;
+}
+
+.library-move-row,
+.library-merge {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.library-move-row {
+  flex-basis: 100%;
+  padding-left: calc(36px + 0.65rem);
+}
+
+.library-move-row[hidden] {
+  display: none;
+}
+
+.library-merge {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--lib-panel-border);
+}
+
+.library-move-row label,
+.library-merge label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--lib-muted);
+  font-size: 0.8rem;
+}
+
+.library-move-row select,
+.library-merge select {
+  min-width: 6.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #64748b;
+  background: #0b1220;
+  color: #f8fafc;
+}
+
+.library-merge small {
+  flex-basis: 100%;
+  color: var(--lib-muted);
+  font-size: 0.76rem;
+}
+
+.library-placement-item .library-placement-actions {
+  flex-basis: 100%;
+  padding-left: calc(36px + 0.65rem);
+}

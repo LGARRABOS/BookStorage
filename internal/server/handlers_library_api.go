@@ -245,6 +245,20 @@ func (a *App) HandleAPILibraryPlacementsPatch(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Another cubby without an explicit position: append there, keep both cubbies 1..n.
+	if (shelfID != cur.ShelfID || caseNum != cur.CaseNum) && body.Position == nil {
+		if _, err := a.moveCaseItems(userID, cur.ShelfID, cur.CaseNum, shelfID, caseNum, []int{placementID}); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "conflict"})
+			return
+		}
+		p, _ := a.getLibraryPlacement(userID, placementID)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "placement": placementToAPI(p)})
+		return
+	}
+
 	// Swap with neighbour when reordering in the same case.
 	if shelfID == cur.ShelfID && caseNum == cur.CaseNum && pos != cur.Position {
 		var neighbourID int
@@ -305,6 +319,7 @@ func (a *App) HandleAPILibraryPlacementsDelete(w http.ResponseWriter, r *http.Re
 	}
 	userID, _ := a.currentUserID(r)
 	placementID, _ := strconv.Atoi(r.PathValue("id"))
+	cur, curErr := a.getLibraryPlacement(userID, placementID)
 	res, err := a.DB.Exec(`DELETE FROM library_placements WHERE id = ? AND user_id = ?`, placementID, userID)
 	if err != nil {
 		http.Error(w, "database error", http.StatusInternalServerError)
@@ -316,6 +331,9 @@ func (a *App) HandleAPILibraryPlacementsDelete(w http.ResponseWriter, r *http.Re
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false})
 		return
+	}
+	if curErr == nil {
+		a.renumberCase(userID, cur.ShelfID, cur.CaseNum)
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
