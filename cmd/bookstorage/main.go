@@ -250,6 +250,7 @@ func main() {
 	mux.HandleFunc("POST /api/library/placements/{id}", app.RequireLogin(app.HandleAPILibraryPlacementsPatch))
 	mux.HandleFunc("DELETE /api/library/placements/{id}", app.RequireLogin(app.HandleAPILibraryPlacementsDelete))
 	mux.HandleFunc("POST /api/library/placements/{id}/delete", app.RequireLogin(app.HandleAPILibraryPlacementsDelete))
+	mux.HandleFunc("POST /api/library/unassigned/delete", app.RequireLogin(app.HandleAPILibraryUnassignedDelete))
 	mux.HandleFunc("POST /api/library/cases/merge", app.RequireLogin(app.HandleAPILibraryCaseMerge))
 	mux.HandleFunc("GET /api/library/search", app.RequireLogin(app.HandleAPILibrarySearch))
 	mux.HandleFunc("GET /api/library/works", app.RequireLogin(app.HandleAPILibraryWorksSearch))

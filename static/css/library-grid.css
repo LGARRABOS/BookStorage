@@ -2078,3 +2078,74 @@ body.library-iso-body .library-scan-page h1 {
   flex-basis: 100%;
   padding-left: calc(36px + 0.65rem);
 }
+
+/* Not placed: select and delete */
+.library-unassigned-hint {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  margin: 0 0 0.75rem;
+}
+
+.library-unassigned-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.library-unassigned-list li > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.library-unassigned-list input[type="checkbox"],
+.library-unassigned-all input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--danger);
+  flex-shrink: 0;
+}
+
+.library-unassigned-bar {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.library-unassigned-bar[hidden] {
+  display: none;
+}
+
+.library-unassigned-bar span {
+  margin-right: auto;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.library-unassigned-bar .btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.library-unassigned-bar .btn-danger.is-armed {
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}

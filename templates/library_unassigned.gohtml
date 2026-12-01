@@ -9,7 +9,7 @@
     <title>{{ t .T "library.unassigned.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=14">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=15">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-list-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -24,13 +24,24 @@
                 <a href="/library/" class="btn btn-secondary">← {{ t .T "common.back" }}</a>
             </div>
 
+            <div class="library-unassigned-bar" id="unassigned-bar" hidden
+                 data-i18n-delete="{{ t .T "library.unassigned.delete_n" }}"
+                 data-i18n-confirm="{{ t .T "library.unassigned.confirm_n" }}"
+                 data-i18n-error="{{ t .T "library.scan.err_generic" }}">
+                <span id="unassigned-count"></span>
+                <button type="button" class="btn btn-secondary btn-sm" id="unassigned-cancel" hidden>{{ t .T "common.cancel" }}</button>
+                <button type="button" class="btn btn-danger btn-sm" id="unassigned-delete"></button>
+            </div>
+            <p class="library-unassigned-hint">{{ t .T "library.unassigned.delete_hint" }}</p>
+
             <section class="form-card">
                 <h2>{{ t .T "library.media.manga" }}</h2>
                 {{ if .Manga }}
+                <label class="library-unassigned-all"><input type="checkbox" data-select-all="manga"> {{ t .T "library.unassigned.select_all" }}</label>
                 <ul class="library-unassigned-list">
                     {{ range .Manga }}
                     <li>
-                        <span>{{ .Title }}{{ if .Volume }} · T{{ .Volume }}{{ end }}</span>
+                        <label><input type="checkbox" data-kind="{{ .MediaKind }}" data-id="{{ .ID }}"> <span>{{ .Title }}{{ if .Volume }} · T{{ .Volume }}{{ end }}</span></label>
                         <a href="{{ .EditURL }}">{{ t $.T "library.unassigned.open" }}</a>
                     </li>
                     {{ end }}
@@ -43,10 +54,11 @@
             <section class="form-card">
                 <h2>{{ t .T "library.media.bd" }}</h2>
                 {{ if .Bd }}
+                <label class="library-unassigned-all"><input type="checkbox" data-select-all="bd"> {{ t .T "library.unassigned.select_all" }}</label>
                 <ul class="library-unassigned-list">
                     {{ range .Bd }}
                     <li>
-                        <span>{{ .Title }}{{ if .Volume }} · T{{ .Volume }}{{ end }}</span>
+                        <label><input type="checkbox" data-kind="{{ .MediaKind }}" data-id="{{ .ID }}"> <span>{{ .Title }}{{ if .Volume }} · T{{ .Volume }}{{ end }}</span></label>
                         <a href="{{ .EditURL }}">{{ t $.T "library.unassigned.open" }}</a>
                     </li>
                     {{ end }}
@@ -64,6 +76,7 @@
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
+    <script src="/static/js/library-unassigned.js?v=1"></script>
 </body>
 </html>
 {{ end }}
