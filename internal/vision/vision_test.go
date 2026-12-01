@@ -218,3 +218,66 @@ func TestOllamaIdentify(t *testing.T) {
 		t.Fatalf("ids=%+v", ids)
 	}
 }
+
+func TestAnthropicIdentifyWebSearch(t *testing.T) {
+	var bodies []map[string]any
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		resp := map[string]any{
+			"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+			"usage": map[string]any{"input_tokens": 1, "output_tokens": 1},
+		}
+		if calls == 1 { // long search loop: paused, resumed by the client
+			resp["stop_reason"] = "pause_turn"
+			resp["content"] = []any{map[string]any{"type": "text", "text": "Je cherche…"}}
+		} else {
+			resp["stop_reason"] = "end_turn"
+			resp["content"] = []any{
+				map[string]any{"type": "text", "text": "D'après le site de l'éditeur :"},
+				map[string]any{"type": "text", "text": "```json\n{\"items\":[{\"index\":0,\"found\":true,\"title\":\"Partners 2.0\",\"authors\":\"X\",\"kind\":\"manga\",\"format\":\"volume\"}]}\n```"},
+			}
+		}
+		_ = json.NewEncoder(w).Encode(resp)
+	}))
+	defer srv.Close()
+	an := newAnthropic(Config{AnthropicAPIKey: "test"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	ids, err := an.Identify(context.Background(), []Unresolved{{SpineText: "PARTNERS 2.0 1", Title: "Partners 2.0", Volume: 1, Kind: KindManga}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 || !ids[0].Found || ids[0].Title != "Partners 2.0" {
+		t.Fatalf("ids=%+v", ids)
+	}
+	if calls != 2 {
+		t.Fatalf("pause_turn should be resumed, calls=%d", calls)
+	}
+	tools, _ := bodies[0]["tools"].([]any)
+	if len(tools) != 1 || !strings.HasPrefix(tools[0].(map[string]any)["type"].(string), "web_search") {
+		t.Fatalf("tools=%v", bodies[0]["tools"])
+	}
+	if _, ok := bodies[0]["output_config"]; ok {
+		t.Fatal("structured output must not be combined with web search")
+	}
+	if msgs, _ := bodies[1]["messages"].([]any); len(msgs) != 2 {
+		t.Fatalf("resume should send the paused turn back, got %d messages", len(msgs))
+	}
+}
+
+func TestAnthropicErrorMessage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}`)
+	}))
+	defer srv.Close()
+	an := newAnthropic(Config{AnthropicAPIKey: "test"}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	_, err := an.Identify(context.Background(), []Unresolved{{Title: "x"}})
+	if err == nil || !strings.Contains(err.Error(), "400") || !strings.Contains(err.Error(), "credit balance") {
+		t.Fatalf("err=%v", err)
+	}
+}

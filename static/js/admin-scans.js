@@ -68,6 +68,8 @@
       if (j.state === "failed") counts.failed++;
       var res = "";
       if (j.stats) res = t("state_ready_stats", { m: j.stats.matched, a: j.stats.to_add, u: j.stats.unknown });
+      if (j.stats && j.stats.ai_error) res += " · " + t("ai_error_short", { d: j.stats.ai_error });
+      if (j.state === "failed" && j.error) res = j.error;
       var action = "";
       if (j.user_id === me && j.state === "ready") action = '<a class="btn btn-primary btn-sm" href="/library/scan?job=' + encodeURIComponent(j.id) + '">' + esc(t("review")) + "</a>";
       else if (j.user_id === me && j.state === "applied" && j.furniture_url) action = '<a class="btn btn-sm" href="' + esc(j.furniture_url) + '">' + esc(t("open_furniture")) + "</a>";

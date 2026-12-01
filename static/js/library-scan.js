@@ -116,7 +116,11 @@
       case "identifying":
         return t("state_identifying");
       case "ready":
-        return j.stats ? t("state_ready_stats", { m: j.stats.matched, a: j.stats.to_add, u: j.stats.unknown }) : t("state_ready");
+        if (!j.stats) return t("state_ready");
+        return (
+          t("state_ready_stats", { m: j.stats.matched, a: j.stats.to_add, u: j.stats.unknown }) +
+          (j.stats.ai_error ? " · " + t("ai_error_short", { d: j.stats.ai_error }) : "")
+        );
       case "applied":
         return t("state_applied");
       case "failed":
@@ -506,7 +510,7 @@
     var s = result.stats || {};
     summaryEl.textContent = t("summary2", { read: s.read || 0, matched: s.matched || 0, add: s.to_add || 0, unknown: s.unknown || 0 });
     var notes = (result.warnings || []).map(function (w) {
-      return t("warn_" + w);
+      return t("warn_" + w, { d: (result.stats && result.stats.ai_error) || "" });
     });
     if (result.notes) notes.push(result.notes);
     notesEl.textContent = notes.join(" ");

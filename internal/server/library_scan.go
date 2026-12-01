@@ -259,6 +259,8 @@ type scanStats struct {
 	Unknown  int `json:"unknown"`
 	APIFound int `json:"api_found"`
 	AIFound  int `json:"ai_found"`
+	// AIError is the reason the last-resort identification failed (API error, quota…).
+	AIError string `json:"ai_error,omitempty"`
 }
 
 type scanResult struct {

@@ -81,7 +81,7 @@ Scans run in a background queue that respects each API's rate limit (the scan wa
 | `BOOKSTORAGE_OLLAMA_URL` | Ollama server, default `http://127.0.0.1:11434` |
 | `BOOKSTORAGE_VISION_MODEL` | Model override. Defaults: `claude-opus-5-5` / `qwen2.5vl:7b` |
 
-With `anthropic`, photos are sent to the Anthropic API. With `ollama`, they never leave your network.
+With `anthropic`, photos are sent to the Anthropic API, and the last-resort identification can search the web (about $0.01 per search, only for spines no catalogue found). With `ollama`, they never leave your network and the model answers from memory. When the model fails (invalid key, no credit…), the review shows its error message.
 
 Admins can also set all of this from the web UI, under **Administration › Photo scan** (with a connection test). Values saved there override the environment variables and apply without a restart.
 

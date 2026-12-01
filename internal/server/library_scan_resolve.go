@@ -355,6 +355,7 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 		ids, err := an.Identify(ctx, items)
 		if err != nil {
 			warn("ai")
+			res.Stats.AIError = strings.TrimPrefix(err.Error(), "vision: ")
 			log.Printf("[library-scan] job=%s identify: %v", jobID, err)
 		}
 		for _, id := range ids {

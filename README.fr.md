@@ -79,7 +79,7 @@ Les scans passent par une file d'attente en arrière-plan qui respecte les limit
 | `BOOKSTORAGE_OLLAMA_URL` | Serveur Ollama, par défaut `http://127.0.0.1:11434` |
 | `BOOKSTORAGE_VISION_MODEL` | Modèle à utiliser. Par défaut : `claude-opus-5-5` / `qwen2.5vl:7b` |
 
-Avec `anthropic`, les photos sont envoyées à l'API Anthropic. Avec `ollama`, elles ne quittent pas votre réseau.
+Avec `anthropic`, les photos sont envoyées à l'API Anthropic, et l'identification de dernier recours peut chercher sur le web (environ 0,01 $ par recherche, seulement pour les tranches qu'aucun catalogue n'a trouvées). Avec `ollama`, elles ne quittent pas votre réseau et le modèle répond de mémoire. Quand le modèle échoue (clé invalide, plus de crédit…), la revue affiche son message d'erreur.
 
 Les administrateurs peuvent aussi tout régler depuis l'interface web, dans **Administration › Scan photo** (avec un test de connexion). Les valeurs enregistrées là remplacent les variables d'environnement et s'appliquent sans redémarrage.
 

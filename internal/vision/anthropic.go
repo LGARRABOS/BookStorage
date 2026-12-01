@@ -85,11 +85,7 @@ func (a *anthropicAnalyzer) generate(ctx context.Context, images []Image, prompt
 		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 	})
 	if err != nil {
-		var apiErr *anthropic.Error
-		if errors.As(err, &apiErr) {
-			return "", fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
-		}
-		return "", fmt.Errorf("vision: anthropic request: %w", err)
+		return "", anthropicError(err)
 	}
 	switch msg.StopReason {
 	case anthropic.BetaStopReasonRefusal:
@@ -122,4 +118,73 @@ func decodeScan(raw string) (*ShelfScan, error) {
 		return nil, fmt.Errorf("vision: invalid JSON answer: %w", err)
 	}
 	return normalize(&scan), nil
+}
+
+// anthropicError keeps the status and the API's own explanation (shown to the user to debug:
+// invalid key, no credit left, overloaded…), never the request itself.
+func anthropicError(err error) error {
+	var apiErr *anthropic.Error
+	if errors.As(err, &apiErr) {
+		msg := strings.TrimSpace(apiErr.Message)
+		if len(msg) > 300 {
+			msg = msg[:300] + "…"
+		}
+		if msg != "" {
+			return fmt.Errorf("vision: anthropic API error %d: %s", apiErr.StatusCode, msg)
+		}
+		return fmt.Errorf("vision: anthropic API error %d", apiErr.StatusCode)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("vision: anthropic request timed out")
+	}
+	return fmt.Errorf("vision: anthropic request: %w", err)
+}
+
+// webSearchesPerItem caps the paid web searches of one identification request.
+const webSearchesPerItem = 2
+
+// generateWithSearch asks Claude with the web search tool enabled. Citations that come with
+// search results do not mix with structured outputs, so the JSON is requested in the prompt
+// and extracted from the final text. A long search loop may pause: it is resumed as is.
+func (a *anthropicAnalyzer) generateWithSearch(ctx context.Context, prompt string, items int) (string, error) {
+	maxUses := int64(items * webSearchesPerItem)
+	if maxUses > 20 {
+		maxUses = 20
+	}
+	if maxUses < 2 {
+		maxUses = 2
+	}
+	messages := []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(prompt))}
+	for turn := 0; turn < 4; turn++ {
+		msg, err := a.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+			Model:     a.model,
+			MaxTokens: 16000,
+			Messages:  messages,
+			Tools: []anthropic.BetaToolUnionParam{
+				{OfWebSearchTool20260209: &anthropic.BetaWebSearchTool20260209Param{MaxUses: anthropic.Int(maxUses)}},
+			},
+			Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
+			Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
+		})
+		if err != nil {
+			return "", anthropicError(err)
+		}
+		switch msg.StopReason {
+		case anthropic.BetaStopReasonPauseTurn:
+			messages = append(messages, msg.ToParam())
+			continue
+		case anthropic.BetaStopReasonRefusal:
+			return "", errors.New("vision: the model declined to identify these titles")
+		case anthropic.BetaStopReasonMaxTokens:
+			return "", errors.New("vision: answer truncated")
+		}
+		var text strings.Builder
+		for _, block := range msg.Content {
+			if t, ok := block.AsAny().(anthropic.BetaTextBlock); ok {
+				text.WriteString(t.Text)
+			}
+		}
+		return text.String(), nil
+	}
+	return "", errors.New("vision: web search did not finish")
 }

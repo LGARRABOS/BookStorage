@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -456,5 +457,26 @@ func TestResolveScanFallbacks(t *testing.T) {
 	}
 	if _, ok := scanCacheGet(libraryMediaManga + "|partners 2 0"); !ok {
 		t.Fatal("successful lookup not cached")
+	}
+}
+
+type failingIdentify struct{ fakeAnalyzer }
+
+func (failingIdentify) Identify(context.Context, []vision.Unresolved) ([]vision.Identification, error) {
+	return nil, errors.New("vision: anthropic API error 400: Your credit balance is too low")
+}
+
+func TestResolveScanAIErrorShown(t *testing.T) {
+	db, s := openTestDB(t)
+	app := &App{Settings: s, DB: db}
+	stubCatalogs(t,
+		func(string, int) ([]catalog.AnilistResult, error) { return nil, nil },
+		func(string, int) ([]catalog.OpenLibraryBdResult, error) { return nil, nil },
+	)
+	scan := &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{{Title: "Rare", Volume: 1, Kind: vision.KindManga, Confidence: "high"}}}}}}}
+	res := matchScan(scan, nil)
+	app.resolveScanUnknowns(context.Background(), "", &res, failingIdentify{})
+	if res.Stats.AIError != "anthropic API error 400: Your credit balance is too low" || len(res.Warnings) != 1 || res.Warnings[0] != "ai" {
+		t.Fatalf("stats=%+v warnings=%v", res.Stats, res.Warnings)
 	}
 }

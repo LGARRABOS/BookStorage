@@ -363,12 +363,45 @@ func identifySchema() map[string]any {
 	}
 }
 
-func buildIdentifyPrompt(items []Unresolved) string {
+// searchGenerator is implemented by providers that can search the web (Claude): the last-resort
+// identification then checks unknown titles online instead of answering from memory only.
+type searchGenerator interface {
+	generateWithSearch(ctx context.Context, prompt string, items int) (string, error)
+}
+
+// decodeItemsJSON finds the {"items": [...]} object in a model answer, even when it is
+// wrapped in a code fence or preceded by some text.
+func decodeItemsJSON(raw string, out any) bool {
+	for i := 0; i < len(raw); i++ {
+		if raw[i] != '{' {
+			continue
+		}
+		var probe map[string]json.RawMessage
+		dec := json.NewDecoder(strings.NewReader(raw[i:]))
+		if dec.Decode(&probe) != nil {
+			continue
+		}
+		if _, ok := probe["items"]; !ok {
+			continue
+		}
+		b, _ := json.Marshal(probe)
+		return json.Unmarshal(b, out) == nil
+	}
+	return false
+}
+
+func buildIdentifyPrompt(items []Unresolved, web bool) string {
 	var b strings.Builder
 	b.WriteString(`These book spines were read on a photo of a personal bookcase (mostly manga and bandes dessinées, but also artbooks and other books). Online catalogues (AniList, MangaDex, Open Library) did not recognise them.
 
-For each item, use your own knowledge to identify the published work:
-- "found": true only if you recognise a real published book or series; false otherwise (do not invent).
+`)
+	if web {
+		b.WriteString(`You can search the web. Search for every title you do not recognise with certainty (French publishers' sites such as Kana, Ki-oon, Pika, Glénat, Dargaud, Delcourt, Kurokawa, or bookshops), then identify the published work:`)
+	} else {
+		b.WriteString(`For each item, use your own knowledge to identify the published work:`)
+	}
+	b.WriteString(`
+- "found": true only if you recognise (or found online) a real published book or series; false otherwise (do not invent).
 - "title": the series or book title, preferably as published in French, without the volume number.
 - "authors": the author(s) / illustrator(s) if you know them, otherwise an empty string.
 - "kind": "manga", "bd" or "other" (same meaning as below).
@@ -380,6 +413,11 @@ Items (kind: manga = manga/webtoon/light novel, bd = bande dessinée/comics, oth
 	for i, it := range items {
 		fmt.Fprintf(&b, "%d. spine text: %q; first guess: %q; volume: %d; kind: %s; format: %s\n", i, it.SpineText, it.Title, it.Volume, it.Kind, it.Format)
 	}
+	if web {
+		b.WriteString(`
+When you are done, answer with only this JSON object and no other text:
+{"items":[{"index":0,"found":true,"title":"...","authors":"...","kind":"manga","format":"volume"}]}`)
+	}
 	return b.String()
 }
 
@@ -390,19 +428,21 @@ func identify(ctx context.Context, g generator, items []Unresolved) ([]Identific
 	if len(items) > MaxUnresolved {
 		items = items[:MaxUnresolved]
 	}
-	raw, err := g.generate(ctx, nil, buildIdentifyPrompt(items), identifySchema())
+	var raw string
+	var err error
+	if sg, ok := g.(searchGenerator); ok {
+		raw, err = sg.generateWithSearch(ctx, buildIdentifyPrompt(items, true), len(items))
+	} else {
+		raw, err = g.generate(ctx, nil, buildIdentifyPrompt(items, false), identifySchema())
+	}
 	if err != nil {
 		return nil, err
 	}
-	raw = strings.TrimSpace(raw)
-	raw = strings.TrimPrefix(raw, "```json")
-	raw = strings.TrimPrefix(raw, "```")
-	raw = strings.TrimSuffix(raw, "```")
 	var out struct {
 		Items []Identification `json:"items"`
 	}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &out); err != nil {
-		return nil, fmt.Errorf("vision: invalid JSON answer: %w", err)
+	if !decodeItemsJSON(raw, &out) {
+		return nil, errors.New("vision: invalid JSON answer")
 	}
 	res := make([]Identification, 0, len(out.Items))
 	for _, id := range out.Items {
