@@ -147,6 +147,8 @@
       if (j.state === "ready") actions += '<button type="button" class="btn btn-primary" data-review="' + esc(j.id) + '">' + esc(t("review")) + "</button>";
       if (j.state === "applied" && j.furniture_url) actions += '<a class="btn btn-secondary" href="' + esc(j.furniture_url) + '">' + esc(t("open_furniture")) + "</a>";
       if (j.state === "failed") actions += '<button type="button" class="btn btn-secondary" data-retry="' + esc(j.id) + '">' + esc(t("retry")) + "</button>";
+      if (j.state === "ready")
+        actions += '<button type="button" class="library-scan-job-x" data-retry="' + esc(j.id) + '" aria-label="' + esc(t("retry_lookup")) + '" title="' + esc(t("retry_lookup")) + '">↻</button>';
       if (!isActive(j) || j.state === "queued")
         actions += '<button type="button" class="library-scan-job-x" data-dismiss="' + esc(j.id) + '" aria-label="' + esc(t("dismiss")) + '" title="' + esc(t("dismiss")) + '">✕</button>';
       html +=
@@ -171,7 +173,7 @@
   function jobAction(id, action) {
     fetch("/api/library/scan/jobs/" + encodeURIComponent(id) + "/" + action, { method: "POST", headers: HDR })
       .then(function () {
-        if (action === "dismiss" && job && job.id === id) closeReview();
+        if (job && job.id === id) closeReview();
         refreshJobs();
       });
   }
@@ -376,7 +378,7 @@
 
   function defaultInclude(b) {
     if (b.status === "matched" && b.match) return !b.match.placed_at;
-    if (b.status === "add" && b.add) return !(b.add.origin === "ai" && b.confidence === "low");
+    if (b.status === "add" && b.add) return !((b.add.origin === "ai" || b.add.origin === "read") && b.confidence === "low");
     return false;
   }
 
@@ -503,8 +505,12 @@
   function renderReview() {
     var s = result.stats || {};
     summaryEl.textContent = t("summary2", { read: s.read || 0, matched: s.matched || 0, add: s.to_add || 0, unknown: s.unknown || 0 });
-    notesEl.textContent = result.notes || "";
-    notesEl.hidden = !result.notes;
+    var notes = (result.warnings || []).map(function (w) {
+      return t("warn_" + w);
+    });
+    if (result.notes) notes.push(result.notes);
+    notesEl.textContent = notes.join(" ");
+    notesEl.hidden = !notes.length;
     var html = "";
     result.rows.forEach(function (row, ri) {
       html += '<section class="library-scan-row"><h3>' + esc(t("shelf", { l: row.label })) + "</h3>";
@@ -536,7 +542,7 @@
           html +=
             '<li class="library-scan-book is-' + esc(b.status) + (ok ? "" : " is-off") +
             (b.match && b.match.placed_at ? " is-placed" : "") +
-            (b.add && b.add.origin === "ai" ? " is-ai" : "") +
+            (b.add && (b.add.origin === "ai" || b.add.origin === "read") ? " is-ai" : "") +
             '"><label for="' + id + '"><input type="checkbox" id="' + id + '" data-r="' + ri + '" data-c="' + ci + '" data-b="' + bi + '"' +
             (b.include ? " checked" : "") + (ok ? "" : " disabled") + ">" + thumb +
             '<span class="library-scan-book-text"><strong>' + esc(main) + "</strong><small>" + sub + "</small></span></label></li>";

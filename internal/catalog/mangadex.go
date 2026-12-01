@@ -218,7 +218,21 @@ func mapMangaDexHit(mangaID string, attrs mdMangaAttributes, rels []mdRelationsh
 		Genres:      genres,
 		Tags:        tags,
 		IsAdult:     adult,
+		AltTitles:   mangaDexAltTitles(attrs.AltTitles),
 	}, true
+}
+
+// mangaDexAltTitles flattens MangaDex alternative titles (one map per language).
+func mangaDexAltTitles(alts []map[string]string) []string {
+	var out []string
+	for _, m := range alts {
+		for _, t := range m {
+			if t = strings.TrimSpace(t); t != "" {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
 }
 
 func parseMangaDexList(body []byte, p BrowseMangaDexParams) ([]CatalogMediaHit, error) {

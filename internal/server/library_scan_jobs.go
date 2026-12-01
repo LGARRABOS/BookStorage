@@ -478,7 +478,9 @@ func (a *App) HandleAPILibraryScanJobAction(w http.ResponseWriter, r *http.Reque
 		_, _ = a.DB.Exec(`UPDATE library_scan_jobs SET state = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?`, scanStateDismissed, id, userID)
 		_, _ = a.DB.Exec(`DELETE FROM library_scan_photos WHERE job_id = ?`, id)
 	case "retry":
-		if job.State != scanStateFailed {
+		// A ready scan can be looked up again (catalogue down, app updated): the photos were
+		// already read, only the matching and the searches run again.
+		if job.State != scanStateFailed && job.State != scanStateReady {
 			writeScanJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": "state"})
 			return
 		}

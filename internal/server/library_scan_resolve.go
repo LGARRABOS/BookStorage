@@ -8,6 +8,7 @@ package server
 import (
 	"context"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,8 @@ type scanLookup struct {
 	imageURL   string
 	adult      bool
 	origin     string
+	media      string
+	failed     []string // APIs that returned an error (network, limit still reached…)
 }
 
 // Lookups are cached across scans: the same series often appears on several photos.
@@ -100,6 +103,16 @@ func bestTitleSim(queries []string, titles ...string) float64 {
 
 // scanCatalogLookup finds one series. rateLimited is called while waiting on an API limit.
 func (a *App) scanCatalogLookup(ctx context.Context, media, title, spine string, rateLimited func(api string, wait time.Duration)) scanLookup {
+	if media == "" {
+		// Kind not recognised on the photo: try the manga catalogues, then the BD one.
+		lk := a.scanCatalogLookup(ctx, libraryMediaManga, title, spine, rateLimited)
+		if lk.found || ctx.Err() != nil {
+			return lk
+		}
+		bd := a.scanCatalogLookup(ctx, libraryMediaBD, title, spine, rateLimited)
+		bd.failed = append(bd.failed, lk.failed...)
+		return bd
+	}
 	queries := []string{normalizeScanTitle(title)}
 	if s := normalizeScanTitle(spine); s != "" && s != queries[0] {
 		queries = append(queries, s)
@@ -129,30 +142,46 @@ func (a *App) scanCatalogLookup(ctx context.Context, media, title, spine string,
 	if spine != "" && !strings.EqualFold(spine, title) {
 		searchTerms = append(searchTerms, spine)
 	}
+	failed := map[string]bool{}
+	// match returns the name that best fits the spine (catalogues often list a work under its
+	// romaji / English name and keep the French edition title among the alternative names).
+	match := func(names ...string) (string, bool) {
+		best, bestSim := "", 0.0
+		for _, n := range names {
+			if s := bestTitleSim(queries, n); s > bestSim {
+				best, bestSim = n, s
+			}
+		}
+		return best, bestSim >= scanSeriesMinSim
+	}
 
 	if media == libraryMediaManga {
 		for _, q := range searchTerms {
 			var hits []catalog.AnilistResult
-			err := retry("anilist", catalog.IsAnilistRateLimit, func() (e error) { hits, e = scanSearchAnilist(q, 5); return })
+			err := retry("anilist", catalog.IsAnilistRateLimit, func() (e error) { hits, e = scanSearchAnilist(q, 8); return })
 			if err != nil {
+				failed["anilist"] = true
 				log.Printf("[library-scan] anilist %q: %v", q, err)
 			}
 			for _, h := range hits {
-				if bestTitleSim(queries, h.Title, h.TitleRomaji, h.TitleEnglish) >= scanSeriesMinSim {
-					out = scanLookup{found: true, title: h.Title, source: "anilist", externalID: strconv.Itoa(h.ID), imageURL: h.ImageURL, adult: h.IsAdult, origin: scanOriginAnilist}
+				names := append([]string{h.Title, h.TitleRomaji, h.TitleEnglish}, h.Synonyms...)
+				if name, ok := match(names...); ok {
+					out = scanLookup{found: true, title: name, source: "anilist", externalID: strconv.Itoa(h.ID), imageURL: h.ImageURL, adult: h.IsAdult, origin: scanOriginAnilist}
 					break
 				}
 			}
 			if out.found || ctx.Err() != nil {
 				break
 			}
-			mdHits, err := scanSearchMangaDex(q, 5)
+			mdHits, err := scanSearchMangaDex(q, 8)
 			if err != nil {
+				failed["mangadex"] = true
 				log.Printf("[library-scan] mangadex %q: %v", q, err)
 			}
 			for _, h := range mdHits {
-				if bestTitleSim(queries, h.Title) >= scanSeriesMinSim {
-					out = scanLookup{found: true, title: h.Title, source: h.Source, externalID: h.ExternalID, imageURL: h.ImageURL, adult: h.IsAdult, origin: scanOriginMangaDex}
+				names := append([]string{h.Title}, h.AltTitles...)
+				if name, ok := match(names...); ok {
+					out = scanLookup{found: true, title: name, source: h.Source, externalID: h.ExternalID, imageURL: h.ImageURL, adult: h.IsAdult, origin: scanOriginMangaDex}
 					break
 				}
 			}
@@ -163,12 +192,13 @@ func (a *App) scanCatalogLookup(ctx context.Context, media, title, spine string,
 	} else if media == libraryMediaBD {
 		for _, q := range searchTerms {
 			var hits []catalog.OpenLibraryBdResult
-			err := retry("openlibrary", catalog.IsOpenLibraryRateLimit, func() (e error) { hits, e = scanSearchOpenLibrary(q, 5); return })
+			err := retry("openlibrary", catalog.IsOpenLibraryRateLimit, func() (e error) { hits, e = scanSearchOpenLibrary(q, 8); return })
 			if err != nil {
+				failed["openlibrary"] = true
 				log.Printf("[library-scan] openlibrary %q: %v", q, err)
 			}
 			for _, h := range hits {
-				if bestTitleSim(queries, h.Title) >= scanSeriesMinSim {
+				if _, ok := match(h.Title); ok {
 					// Open Library entries are albums, not series: keep the cover only, not the id.
 					out = scanLookup{found: true, title: h.Title, imageURL: h.ImageURL, adult: h.IsAdult, origin: scanOriginOpenLibrary}
 					break
@@ -179,7 +209,15 @@ func (a *App) scanCatalogLookup(ctx context.Context, media, title, spine string,
 			}
 		}
 	}
-	if ctx.Err() == nil {
+	if out.found {
+		out.media = media
+	}
+	for api := range failed {
+		out.failed = append(out.failed, api)
+	}
+	sort.Strings(out.failed)
+	// A miss caused by an API error is not cached: the next scan asks again.
+	if ctx.Err() == nil && (out.found || len(failed) == 0) {
 		scanCachePut(key, out)
 	}
 	return out
@@ -197,7 +235,6 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 	}
 	var groups []*group
 	byKey := map[string]*group{}
-	var leftovers []scanBookRef // no collection for the kind ("other"): straight to the AI
 	for ri := range res.Rows {
 		for ci := range res.Rows[ri].Cases {
 			for bi := range res.Rows[ri].Cases[ci].Books {
@@ -210,10 +247,6 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 				}
 				ref := scanBookRef{ri, ci, bi}
 				media := scanKindToMedia(b.Kind)
-				if media == "" {
-					leftovers = append(leftovers, ref)
-					continue
-				}
 				key := media + "|" + normalizeScanTitle(b.ReadTitle)
 				g := byKey[key]
 				if g == nil {
@@ -243,10 +276,20 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 		}
 		newSeen[scanNewKey(nw)] = true
 		b.Status, b.Add = scanStatusAdd, nw
-		if nw.Origin == scanOriginAI {
+		switch nw.Origin {
+		case scanOriginAI:
 			res.Stats.AIFound++
-		} else {
+		case scanOriginRead:
+		default:
 			res.Stats.APIFound++
+		}
+	}
+
+	warned := map[string]bool{}
+	warn := func(code string) {
+		if !warned[code] {
+			warned[code] = true
+			res.Warnings = append(res.Warnings, code)
 		}
 	}
 
@@ -269,6 +312,9 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 			a.setScanJobWaiting(jobID, false, "")
 			a.setScanJobProgress(jobID, gi+1, total)
 		}
+		for _, api := range lk.failed {
+			warn(api)
+		}
 		if !lk.found {
 			unresolved = append(unresolved, g.refs...)
 			continue
@@ -282,10 +328,10 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 				title = lk.title
 			}
 			nw := &scanNewWork{
-				Kind: g.media, Title: title, Volume: b.ReadVolume, Type: scanTypeFor(g.media, b.Format),
+				Kind: lk.media, Title: title, Volume: b.ReadVolume, Type: scanTypeFor(lk.media, b.Format),
 				Source: lk.source, ExternalID: lk.externalID, IsAdult: lk.adult, Origin: lk.origin,
 			}
-			if g.media == libraryMediaManga || scanSingleVolume(b.Format) {
+			if lk.media == libraryMediaManga || scanSingleVolume(b.Format) {
 				nw.ImageURL = lk.imageURL
 			}
 			propose(ref, nw)
@@ -293,7 +339,6 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 	}
 
 	// Last resort: the model identifies, from its own knowledge, what no API found.
-	unresolved = append(unresolved, leftovers...)
 	if len(unresolved) > 0 && an != nil && ctx.Err() == nil {
 		if jobID != "" {
 			a.setScanJobState(jobID, scanStateIdentifying)
@@ -309,6 +354,7 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 		}
 		ids, err := an.Identify(ctx, items)
 		if err != nil {
+			warn("ai")
 			log.Printf("[library-scan] job=%s identify: %v", jobID, err)
 		}
 		for _, id := range ids {
@@ -330,5 +376,20 @@ func (a *App) resolveScanUnknowns(ctx context.Context, jobID string, res *scanRe
 	}
 	if jobID != "" {
 		a.setScanJobProgress(jobID, total, total)
+	}
+
+	// Still nothing: when the title is clearly read, propose it as printed on the spine
+	// (marked "to check"), rather than dropping a volume that is obviously there.
+	for _, ref := range unresolved {
+		b := book(ref)
+		if b.Status != scanStatusUnknown || b.Confidence == "low" {
+			continue
+		}
+		media := scanKindToMedia(b.Kind)
+		title := strings.TrimSpace(b.ReadTitle)
+		if media == "" || title == "" {
+			continue
+		}
+		propose(ref, &scanNewWork{Kind: media, Title: title, Volume: b.ReadVolume, Type: scanTypeFor(media, b.Format), Origin: scanOriginRead})
 	}
 }

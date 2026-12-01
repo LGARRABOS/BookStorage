@@ -400,3 +400,61 @@ func TestRematchScanAdds(t *testing.T) {
 		t.Fatalf("books=%+v", books)
 	}
 }
+
+func TestResolveScanFallbacks(t *testing.T) {
+	db, s := openTestDB(t)
+	app := &App{Settings: s, DB: db}
+	scanRateLimitTriesOld := scanRateLimitTries
+	scanRateLimitTries = 1
+	t.Cleanup(func() { scanRateLimitTries = scanRateLimitTriesOld })
+	stubCatalogs(t,
+		func(q string, _ int) ([]catalog.AnilistResult, error) {
+			switch normalizeScanTitle(q) {
+			case "partners 2 0":
+				// Listed under another name, the French title is a synonym.
+				return []catalog.AnilistResult{{ID: 9, Title: "Partner Ni Ten Zero", TitleRomaji: "Partner 2.0 Romaji", Synonyms: []string{"Partners 2.0"}}}, nil
+			case "kaput":
+				return nil, catalog.ErrAnilistUpstream
+			}
+			return nil, nil
+		},
+		func(q string, _ int) ([]catalog.OpenLibraryBdResult, error) {
+			if normalizeScanTitle(q) == "asterix" {
+				return []catalog.OpenLibraryBdResult{{Title: "Astérix"}}, nil
+			}
+			return nil, nil
+		},
+	)
+	an := fakeAnalyzer{} // the AI finds nothing
+	scan := &vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{
+		{Title: "Partners 2.0", Volume: 1, Kind: vision.KindManga, Confidence: "high"},
+		{Title: "Kaput", Volume: 2, Kind: vision.KindManga, Confidence: "high"},
+		{Title: "Asterix", Volume: 3, Kind: vision.KindOther, Confidence: "high"},
+		{Title: "Flou", Volume: 1, Kind: vision.KindManga, Confidence: "low"},
+	}}}}}}
+	res := matchScan(scan, nil)
+	app.resolveScanUnknowns(context.Background(), "", &res, an)
+	b := res.Rows[0].Cases[0].Books
+	if b[0].Status != scanStatusAdd || b[0].Add.Origin != scanOriginAnilist || b[0].Add.Title != "Partners 2.0" || b[0].Add.ExternalID != "9" {
+		t.Fatalf("synonym match: %+v %+v", b[0], b[0].Add)
+	}
+	if b[1].Status != scanStatusAdd || b[1].Add.Origin != scanOriginRead || b[1].Add.Title != "Kaput" {
+		t.Fatalf("read fallback: %+v", b[1])
+	}
+	if b[2].Status != scanStatusAdd || b[2].Add.Kind != libraryMediaBD || b[2].Add.Origin != scanOriginOpenLibrary {
+		t.Fatalf("kind other via BD: %+v %+v", b[2], b[2].Add)
+	}
+	if b[3].Status != scanStatusUnknown {
+		t.Fatalf("low confidence should stay unknown: %+v", b[3])
+	}
+	if len(res.Warnings) != 1 || res.Warnings[0] != "anilist" {
+		t.Fatalf("warnings=%v", res.Warnings)
+	}
+	// The failed lookup is not cached, the successful one is.
+	if _, ok := scanCacheGet(libraryMediaManga + "|kaput"); ok {
+		t.Fatal("failed lookup cached")
+	}
+	if _, ok := scanCacheGet(libraryMediaManga + "|partners 2 0"); !ok {
+		t.Fatal("successful lookup not cached")
+	}
+}

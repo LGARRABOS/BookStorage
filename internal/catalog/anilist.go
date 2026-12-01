@@ -11,16 +11,18 @@ const anilistTimeout = 8 * time.Second
 
 // AnilistResult represents one search result from AniList
 type AnilistResult struct {
-	ID           int      `json:"id"`
-	Title        string   `json:"title"`
-	TitleRomaji  string   `json:"title_romaji,omitempty"`
-	TitleEnglish string   `json:"title_english,omitempty"`
-	Type         string   `json:"type"`
-	ImageURL     string   `json:"image_url"`
-	ReadingType  string   `json:"reading_type"` // mapped for our app
-	IsAdult      bool     `json:"is_adult"`
-	Genres       []string `json:"genres,omitempty"`
-	Tags         []string `json:"tags,omitempty"` // tag names only
+	ID           int    `json:"id"`
+	Title        string `json:"title"`
+	TitleRomaji  string `json:"title_romaji,omitempty"`
+	TitleEnglish string `json:"title_english,omitempty"`
+	Type         string `json:"type"`
+	ImageURL     string `json:"image_url"`
+	ReadingType  string `json:"reading_type"` // mapped for our app
+	IsAdult      bool   `json:"is_adult"`
+	// Synonyms holds other names of the work (local editions), filled by SearchAnilist.
+	Synonyms []string `json:"synonyms,omitempty"`
+	Genres   []string `json:"genres,omitempty"`
+	Tags     []string `json:"tags,omitempty"` // tag names only
 	// RecommendationRating is the AniList edge score (0–100) when this row comes from a recommendation link.
 	RecommendationRating int `json:"recommendation_rating,omitempty"`
 }
@@ -42,6 +44,7 @@ type anilistMedia struct {
 	Tags []struct {
 		Name string `json:"name"`
 	} `json:"tags"`
+	Synonyms []string `json:"synonyms"`
 }
 
 type anilistResponse struct {
@@ -118,6 +121,7 @@ func SearchAnilist(query string, limit int) ([]AnilistResult, error) {
     media(type: MANGA, search: $search) {
       id
       title { romaji english }
+      synonyms
       type
       format
       countryOfOrigin
@@ -163,6 +167,7 @@ func SearchAnilist(query string, limit int) ([]AnilistResult, error) {
 			ImageURL:     m.CoverImage.Large,
 			ReadingType:  mapAnilistReadingType(m),
 			IsAdult:      m.IsAdult,
+			Synonyms:     m.Synonyms,
 		})
 	}
 	return results, nil

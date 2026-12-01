@@ -227,6 +227,7 @@ const (
 	scanOriginMangaDex    = "mangadex"
 	scanOriginOpenLibrary = "openlibrary"
 	scanOriginAI          = "ai"
+	scanOriginRead        = "read" // nothing found anywhere: title as read on the spine
 )
 
 type scanBookOut struct {
@@ -265,6 +266,9 @@ type scanResult struct {
 	Rows     []scanRowOut `json:"rows"`
 	Notes    string       `json:"notes"`
 	Stats    scanStats    `json:"stats"`
+	// Warnings lists what went wrong during the lookups ("anilist", "mangadex", "openlibrary",
+	// "ai"): those services did not answer, so some spines may stay unidentified.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 func rowLabel(i int) string {

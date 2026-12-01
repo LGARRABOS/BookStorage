@@ -10,4 +10,6 @@ type CatalogMediaHit struct {
 	Genres      []string `json:"genres,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	IsAdult     bool     `json:"is_adult"`
+	// AltTitles holds the other names of the work (MangaDex alternative titles).
+	AltTitles []string `json:"alt_titles,omitempty"`
 }
