@@ -10,74 +10,58 @@
     {{template "site_head_icons" .}}
     <title>{{ t .T "register.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
-    <link rel="stylesheet" href="/static/css/register.css">
+    <link rel="stylesheet" href="/static/css/login.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; transition: background 0.2s ease; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-    </style>
 </head>
-<body>
-    <header class="topbar">
-        <div class="container nav-layout">
-            {{template "site_brand" .}}
-            <nav class="nav-links">
-                {{template "nav_settings_dropdown" .}}
-                <a href="/login">{{ t .T "nav.login" }}</a>
-                <a href="/register" class="btn btn-primary">{{ t .T "nav.register" }}</a>
-            </nav>
-        </div>
-    </header>
-    <main class="page-body">
-        <div class="container content-card">
-            <section class="page-section narrow auth-card">
-                <header class="section-header">
-                    <h1>{{ t .T "register.title" }}</h1>
-                    <p>{{ t .T "register.subtitle" }}</p>
-                </header>
-                {{ if or .RegisterErrorEmpty .RegisterError .RegisterErrorWeak .RegisterErrorEmail }}
-                <div class="flash-messages">
-                    {{ if .RegisterErrorEmpty }}
-                        <p>
-                            {{ t .T "register.error.required" }}
-                        </p>
-                    {{ end }}
-                    {{ if .RegisterErrorEmail }}
-                        <p>{{ t .T "register.error.email" }}</p>
-                    {{ end }}
-                    {{ if .RegisterErrorWeak }}
-                        <p>{{ t .T "register.error.weak" }}</p>
-                    {{ end }}
-                    {{ if .RegisterError }}
-                        <p>{{ t .T "register.error.failed" }}</p>
-                    {{ end }}
-                </div>
-                {{ end }}
-                <form method="POST" class="form-layout">
-                    <div class="form-field">
-                        <label for="username">{{ t .T "register.username" }}</label>
-                        <input id="username" type="text" name="username" autocomplete="username" required>
+<body class="auth-body">
+    {{template "auth_topbar" .}}
+    <main class="page-body auth-page">
+        <div class="container">
+            <div class="auth-shell">
+                <aside class="auth-aside">
+                    {{ template "mascot" "content" }}
+                    {{ template "auth_aside_text" . }}
+                </aside>
+                <section class="auth-card" aria-labelledby="auth-title">
+                    <header class="auth-header">
+                        <h1 id="auth-title">{{ t .T "register.title" }}</h1>
+                        <p>{{ t .T "register.subtitle" }}</p>
+                    </header>
+                    {{ if or .RegisterErrorEmpty .RegisterError .RegisterErrorWeak .RegisterErrorEmail }}
+                    <div class="flash-messages auth-flash auth-flash--error" role="alert">
+                        {{ if .RegisterErrorEmpty }}<p>{{ t .T "register.error.required" }}</p>{{ end }}
+                        {{ if .RegisterErrorEmail }}<p>{{ t .T "register.error.email" }}</p>{{ end }}
+                        {{ if .RegisterErrorWeak }}<p>{{ t .T "register.error.weak" }}</p>{{ end }}
+                        {{ if .RegisterError }}<p>{{ t .T "register.error.failed" }}</p>{{ end }}
                     </div>
-                    <div class="form-field">
-                        <label for="email">{{ t .T "register.email" }}</label>
-                        <input id="email" type="email" name="email" autocomplete="email" required>
-                    </div>
-                    <div class="form-field">
-                        <label for="password">{{ t .T "register.password" }}</label>
-                        <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" required>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">{{ t .T "register.submit" }}</button>
-                        <a class="btn btn-text" href="/login">{{ t .T "register.login" }}</a>
-                    </div>
-                </form>
-            </section>
+                    {{ end }}
+                    <form method="POST" class="form-layout auth-form">
+                        <div class="form-field">
+                            <label for="username">{{ t .T "register.username" }}</label>
+                            <input id="username" type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="email">{{ t .T "register.email" }}</label>
+                            <input id="email" type="email" name="email" autocomplete="email" inputmode="email" spellcheck="false" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="password">{{ t .T "register.password" }}</label>
+                            <div class="auth-password-wrap">
+                                <input id="password" type="password" name="password" autocomplete="new-password" minlength="8" aria-describedby="password-hint" required>
+                                {{ template "auth_password_toggle" . }}
+                            </div>
+                            <p class="form-hint" id="password-hint">{{ t .T "register.error.weak" }}</p>
+                        </div>
+                        <button type="submit" class="btn btn-primary auth-submit">{{ t .T "register.submit" }}</button>
+                    </form>
+                    <p class="auth-switch">{{ t .T "register.has_account" }} <a href="/login">{{ t .T "register.login" }}</a></p>
+                </section>
+            </div>
         </div>
     </main>
-    <footer class="page-footer">
-        <div class="container"><p>BookStorage · <a href="/legal" style="color: var(--text-muted);">{{ t .T "footer.legal" }}</a></p></div>
-    </footer>
+    {{template "auth_footer" .}}
     <script src="/static/js/appearance.js"></script>
+    <script src="/static/js/auth-password.js"></script>
 </body>
 </html>
 {{ end }}
