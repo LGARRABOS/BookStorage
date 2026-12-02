@@ -1,0 +1,38 @@
+{{/*
+  Pages d'authentification (connexion, inscription, mot de passe oublié,
+  réinitialisation) : panneau de marque à gauche, formulaire à droite.
+  Styles : static/css/login.css. Bouton œil : static/js/auth-password.js.
+*/}}
+
+{{ define "auth_topbar" }}
+<header class="topbar">
+    <div class="container nav-layout">
+        {{template "site_brand" .}}
+        <nav class="nav-links">
+            {{template "nav_settings_dropdown" .}}
+        </nav>
+    </div>
+</header>
+{{ end }}
+
+{{ define "auth_aside_text" }}
+<p class="auth-aside-kicker">BookStorage</p>
+<p class="auth-aside-title">{{ t .T "auth.aside.title" }}</p>
+<p class="auth-aside-text">{{ t .T "landing.hero.subtitle" }}</p>
+<ul class="auth-aside-list">
+    <li>{{ t .T "landing.feature2.title" }}</li>
+    <li>{{ t .T "landing.feature3.title" }}</li>
+    <li>{{ t .T "landing.feature4.title" }}</li>
+</ul>
+{{ end }}
+
+{{ define "auth_footer" }}
+<footer class="page-footer auth-footer">
+    <div class="container"><p>BookStorage · <a href="/legal">{{ t .T "footer.legal" }}</a></p></div>
+</footer>
+{{ end }}
+
+{{/* Bouton œil placé dans .auth-password-wrap, à côté d'un input[type=password]. */}}
+{{ define "auth_password_toggle" }}<button type="button" class="auth-password-toggle" data-auth-password-toggle data-label-show="{{ t .T "auth.show_password" }}" data-label-hide="{{ t .T "auth.hide_password" }}" aria-label="{{ t .T "auth.show_password" }}" aria-pressed="false"><svg class="auth-eye auth-eye--show" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><svg class="auth-eye auth-eye--hide" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{{ end }}
+
+{{ define "auth_google_icon" }}<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>{{ end }}

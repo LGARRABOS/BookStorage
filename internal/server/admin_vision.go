@@ -21,7 +21,7 @@ const (
 
 	settingVisionProvider = "vision.provider" // "off", "anthropic" or "ollama"
 	settingVisionModel    = "vision.model"
-	settingVisionAPIKey   = "vision.anthropic_api_key"
+	settingVisionAPIKey   = "vision.anthropic_api_key" // #nosec G101 -- nom de la clé de réglage, pas un secret
 	settingVisionOllama   = "vision.ollama_url"
 
 	visionProviderOff = "off"

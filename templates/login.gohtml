@@ -12,104 +12,92 @@
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/login.css">
     <script src="/static/js/appearance-init.js"></script>
-    <style>
-        .lang-toggle { padding: 0.4rem 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; background: var(--primary-muted); color: var(--primary); text-decoration: none; transition: background 0.2s ease; }
-        .lang-toggle:hover { background: var(--primary); color: white; }
-    </style>
 </head>
-<body>
-    <header class="topbar">
-        <div class="container nav-layout">
-            {{template "site_brand" .}}
-            <nav class="nav-links">
-                {{template "nav_settings_dropdown" .}}
-                <a href="/login">{{ t .T "nav.login" }}</a>
-                <a href="/register" class="btn btn-primary">{{ t .T "nav.register" }}</a>
-            </nav>
-        </div>
-    </header>
-    <main class="page-body">
-        <div class="container content-card">
-            <section class="page-section narrow auth-card">
-                <header class="section-header">
-                    <h1>{{ t .T "login.title" }}</h1>
-                    <p>{{ t .T "login.subtitle" }}</p>
-                </header>
-                {{ if or .LoginError .LoginPending .RegisterSuccess .SessionExpired .GoogleOAuthError .WebAuthnError .PasswordResetOK }}
-                <div class="flash-messages">
-                    {{ if .SessionExpired }}
-                        <p>{{ t .T "login.expired" }}</p>
-                    {{ end }}
-                    {{ if .PasswordResetOK }}
-                        <p>{{ t .T "login.reset_success" }}</p>
-                    {{ end }}
-                    {{ if .RegisterSuccess }}
-                        <p>{{ if .RegisterAuto }}{{ t .T "register.success_auto" }}{{ else }}{{ t .T "register.success" }}{{ end }}</p>
-                    {{ end }}
-                    {{ if .LoginPending }}
-                        <p>{{ t .T "login.pending" }}</p>
-                    {{ end }}
-                    {{ if .LoginError }}
-                        <p>{{ t .T "login.error" }}</p>
-                    {{ end }}
-                    {{ if eq .GoogleOAuthError "state" }}<p>{{ t .T "login.google_error.state" }}</p>{{ end }}
-                    {{ if eq .GoogleOAuthError "token" }}<p>{{ t .T "login.google_error.token" }}</p>{{ end }}
-                    {{ if eq .GoogleOAuthError "server" }}<p>{{ t .T "login.google_error.server" }}</p>{{ end }}
-                    {{ if eq .GoogleOAuthError "use_google" }}<p>{{ t .T "login.google_error.use_google" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "use_passkey" }}<p>{{ t .T "login.webauthn_error.use_passkey" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "failed" }}<p>{{ t .T "login.webauthn_error.failed" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "finish_failed" }}<p>{{ t .T "login.webauthn_error.finish_failed" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "missing_challenge" }}<p>{{ t .T "login.webauthn_error.missing_challenge" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "invalid_challenge" }}<p>{{ t .T "login.webauthn_error.invalid_challenge" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "begin_failed" }}<p>{{ t .T "login.webauthn_error.begin_failed" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "unknown_user" }}<p>{{ t .T "login.webauthn_error.unknown_user" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "pending_validation" }}<p>{{ t .T "login.webauthn_error.pending_validation" }}</p>{{ end }}
-                    {{ if eq .WebAuthnError "assertion_failed" }}<p>{{ t .T "login.webauthn_error.assertion_failed" }}</p>{{ end }}
-                </div>
-                {{ end }}
-                {{ if .WebAuthnEnabled }}
-                <div class="auth-biometric-block" id="passkey-login-block">
-                    <button type="button" class="btn btn-primary auth-biometric-btn" id="passkey-login-btn">
-                        <span class="auth-biometric-icon" id="passkey-login-icon" aria-hidden="true">🔐</span>
-                        <span id="passkey-login-label">{{ t .T "login.passkey.continue" }}</span>
-                    </button>
-                    <p class="auth-biometric-hint">{{ t .T "login.biometric.hint" }}</p>
-                </div>
-                <p class="auth-divider">{{ t .T "login.passkey.or" }}</p>
-                {{ end }}
-                {{ if .GoogleOAuthEnabled }}
-                <p class="auth-oauth-block">
-                    <a class="btn btn-secondary" href="{{ .GoogleAuthURL }}" style="display:inline-flex;align-items:center;gap:0.5rem;">{{ t .T "login.google.continue" }}</a>
-                </p>
-                <p class="auth-divider">{{ t .T "login.google.or" }}</p>
-                {{ end }}
-                <form method="POST" class="form-layout">
-                    {{ if .LoginNext }}
-                    <input type="hidden" name="next" value="{{ .LoginNext }}">
-                    {{ end }}
-                    <div class="form-field">
-                        <label for="username">{{ t .T "login.username" }}</label>
-                        <input id="username" type="text" name="username" autocomplete="username webauthn" required>
+<body class="auth-body">
+    {{template "auth_topbar" .}}
+    <main class="page-body auth-page">
+        <div class="container">
+            <div class="auth-shell">
+                <aside class="auth-aside">
+                    {{ template "mascot" "accueil" }}
+                    {{ template "auth_aside_text" . }}
+                </aside>
+                <section class="auth-card" aria-labelledby="auth-title">
+                    <header class="auth-header">
+                        <h1 id="auth-title">{{ t .T "login.title" }}</h1>
+                        <p>{{ t .T "login.subtitle" }}</p>
+                    </header>
+                    {{ if or .SessionExpired .PasswordResetOK .RegisterSuccess .LoginPending }}
+                    <div class="flash-messages auth-flash auth-flash--info" role="status">
+                        {{ if .SessionExpired }}<p>{{ t .T "login.expired" }}</p>{{ end }}
+                        {{ if .PasswordResetOK }}<p>{{ t .T "login.reset_success" }}</p>{{ end }}
+                        {{ if .RegisterSuccess }}<p>{{ if .RegisterAuto }}{{ t .T "register.success_auto" }}{{ else }}{{ t .T "register.success" }}{{ end }}</p>{{ end }}
+                        {{ if .LoginPending }}<p>{{ t .T "login.pending" }}</p>{{ end }}
                     </div>
-                    <div class="form-field">
-                        <label for="password">{{ t .T "login.password" }}</label>
-                        <input id="password" type="password" name="password" autocomplete="current-password" required>
-                        {{ if .PasswordResetEnabled }}
-                        <p style="margin-top:0.5rem;font-size:0.85rem;"><a href="/forgot-password">{{ t .T "login.forgot_link" }}</a></p>
+                    {{ end }}
+                    {{ if or .LoginError .GoogleOAuthError .WebAuthnError }}
+                    <div class="flash-messages auth-flash auth-flash--error" role="alert">
+                        {{ if .LoginError }}<p>{{ t .T "login.error" }}</p>{{ end }}
+                        {{ if eq .GoogleOAuthError "state" }}<p>{{ t .T "login.google_error.state" }}</p>{{ end }}
+                        {{ if eq .GoogleOAuthError "token" }}<p>{{ t .T "login.google_error.token" }}</p>{{ end }}
+                        {{ if eq .GoogleOAuthError "server" }}<p>{{ t .T "login.google_error.server" }}</p>{{ end }}
+                        {{ if eq .GoogleOAuthError "use_google" }}<p>{{ t .T "login.google_error.use_google" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "use_passkey" }}<p>{{ t .T "login.webauthn_error.use_passkey" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "failed" }}<p>{{ t .T "login.webauthn_error.failed" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "finish_failed" }}<p>{{ t .T "login.webauthn_error.finish_failed" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "missing_challenge" }}<p>{{ t .T "login.webauthn_error.missing_challenge" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "invalid_challenge" }}<p>{{ t .T "login.webauthn_error.invalid_challenge" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "begin_failed" }}<p>{{ t .T "login.webauthn_error.begin_failed" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "unknown_user" }}<p>{{ t .T "login.webauthn_error.unknown_user" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "pending_validation" }}<p>{{ t .T "login.webauthn_error.pending_validation" }}</p>{{ end }}
+                        {{ if eq .WebAuthnError "assertion_failed" }}<p>{{ t .T "login.webauthn_error.assertion_failed" }}</p>{{ end }}
+                    </div>
+                    {{ end }}
+                    {{ if or .WebAuthnEnabled .GoogleOAuthEnabled }}
+                    <div class="auth-alt">
+                        {{ if .WebAuthnEnabled }}
+                        <div class="auth-biometric-block" id="passkey-login-block">
+                            <button type="button" class="btn btn-primary auth-biometric-btn" id="passkey-login-btn">
+                                <span class="auth-biometric-icon" id="passkey-login-icon" aria-hidden="true">🔐</span>
+                                <span id="passkey-login-label">{{ t .T "login.passkey.continue" }}</span>
+                            </button>
+                            <p class="auth-biometric-hint">{{ t .T "login.biometric.hint" }}</p>
+                        </div>
+                        {{ end }}
+                        {{ if .GoogleOAuthEnabled }}
+                        <a class="btn auth-google-btn auth-oauth-block" href="{{ .GoogleAuthURL }}">{{ template "auth_google_icon" }}<span>{{ t .T "login.google.continue" }}</span></a>
                         {{ end }}
                     </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">{{ t .T "login.submit" }}</button>
-                        <a class="btn btn-text" href="/register">{{ t .T "login.register" }}</a>
-                    </div>
-                </form>
-            </section>
+                    <p class="auth-divider"><span>{{ t .T "login.passkey.or" }}</span></p>
+                    {{ end }}
+                    <form method="POST" class="form-layout auth-form">
+                        {{ if .LoginNext }}
+                        <input type="hidden" name="next" value="{{ .LoginNext }}">
+                        {{ end }}
+                        <div class="form-field">
+                            <label for="username">{{ t .T "login.username" }}</label>
+                            <input id="username" type="text" name="username" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required>
+                        </div>
+                        <div class="form-field">
+                            <div class="auth-label-row">
+                                <label for="password">{{ t .T "login.password" }}</label>
+                                {{ if .PasswordResetEnabled }}<a class="auth-forgot-link" href="/forgot-password">{{ t .T "login.forgot_link" }}</a>{{ end }}
+                            </div>
+                            <div class="auth-password-wrap">
+                                <input id="password" type="password" name="password" autocomplete="current-password" required>
+                                {{ template "auth_password_toggle" . }}
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary auth-submit">{{ t .T "login.submit" }}</button>
+                    </form>
+                    <p class="auth-switch">{{ t .T "login.no_account" }} <a href="/register">{{ t .T "login.register" }}</a></p>
+                </section>
+            </div>
         </div>
     </main>
-    <footer class="page-footer">
-        <div class="container"><p>BookStorage · <a href="/legal" style="color: var(--text-muted);">{{ t .T "footer.legal" }}</a></p></div>
-    </footer>
+    {{template "auth_footer" .}}
     <script src="/static/js/appearance.js"></script>
+    <script src="/static/js/auth-password.js"></script>
     <script src="/static/js/webauthn-client.js"></script>
     <script src="/static/js/login-passkey.js"></script>
     {{ if .WebAuthnEnabled }}

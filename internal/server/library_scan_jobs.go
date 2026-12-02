@@ -24,10 +24,6 @@ import (
 )
 
 const (
-	pathAPILibraryScanJobs = "/api/library/scan/jobs"
-	pathAdminScans         = "/admin/scans"
-	pathAPIAdminScans      = "/api/admin/scans"
-
 	scanJobRetention  = 30 * 24 * time.Hour
 	scanMaxActiveJobs = 5 // per user, queued or running
 )
