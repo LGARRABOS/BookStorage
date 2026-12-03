@@ -66,6 +66,10 @@ func StaticFilesHandler(s *config.Settings) http.Handler {
 			return
 		}
 
+		// Fichiers livrés avec l'application (CSS, JS, icônes) : sans en-tête, les
+		// navigateurs gardent l'ancienne version plusieurs jours après une mise à
+		// jour. "no-cache" les oblige à revalider (réponse 304 si rien n'a changé).
+		w.Header().Set("Cache-Control", "no-cache")
 		http.StripPrefix("/static/", bundle).ServeHTTP(w, r)
 	})
 }

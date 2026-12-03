@@ -117,5 +117,8 @@ func TestStaticFilesHandler_ServesAvatarFromProfileFolder(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status %d", rec.Code)
 		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-cache" {
+			t.Fatalf("Cache-Control %q, want no-cache", got)
+		}
 	})
 }
