@@ -40,6 +40,9 @@ type Settings struct {
 	VisionModel string
 	// AnthropicAPIKey is used when VisionProvider is "anthropic".
 	AnthropicAPIKey string
+	// VisionShared lets every account use the server's vision provider (default false:
+	// each account brings its own Claude API key from its profile).
+	VisionShared bool
 	// OllamaURL is the Ollama base URL used when VisionProvider is "ollama" (default http://127.0.0.1:11434).
 	OllamaURL string
 	// MetricsToken, if non-empty, protects GET /metrics (Authorization: Bearer only). If empty, /metrics is only reachable from loopback clients.

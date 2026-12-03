@@ -343,6 +343,36 @@
                                 {{ end }}
                             </div>
 
+                            <div class="settings-card" id="ai-key">
+                                <h3>{{ t .T "profile.ai.title" }}</h3>
+                                <p>{{ t .T "profile.ai.desc" }}</p>
+                                {{ if .VisionShared }}<p style="color:var(--text-secondary);">{{ t .T "profile.ai.shared" }}</p>{{ end }}
+                                {{ with .VisionFlash }}
+                                {{ if eq . "saved" }}<p style="color:var(--text-secondary);">{{ t $.T "profile.ai.saved" }}</p>
+                                {{ else if eq . "unchecked" }}<p style="color:var(--text-secondary);">{{ t $.T "profile.ai.unchecked" }}</p>
+                                {{ else if eq . "deleted" }}<p style="color:var(--text-secondary);">{{ t $.T "profile.ai.deleted" }}</p>
+                                {{ else if eq . "invalid" }}<p style="color:var(--danger, #c0392b);">{{ t $.T "profile.ai.invalid" }}</p>
+                                {{ else }}<p style="color:var(--danger, #c0392b);">{{ t $.T "profile.ai.error" }}</p>{{ end }}
+                                {{ end }}
+                                {{ if .VisionKeyMasked }}
+                                <p style="margin:0 0 0.75rem 0;font-size:0.88rem;color:var(--text-secondary);">{{ t .T "profile.ai.active" }} <code>{{ .VisionKeyMasked }}</code></p>
+                                {{ end }}
+                                <form method="POST" action="/profile/vision-key" autocomplete="off" style="margin-bottom:0.5rem;">
+                                    <div class="form-group">
+                                        <label for="ai_key">{{ t .T "profile.ai.key" }}</label>
+                                        <input id="ai_key" name="api_key" type="password" required spellcheck="false" autocomplete="new-password" maxlength="500" placeholder="sk-ant-…">
+                                        <p class="opt-desc" style="margin-top:0.45rem;">{{ t .T "profile.ai.key_hint" }}</p>
+                                    </div>
+                                    <button type="submit" class="btn btn-secondary" name="action" value="save">{{ if .VisionKeyMasked }}{{ t .T "profile.ai.replace" }}{{ else }}{{ t .T "profile.ai.save" }}{{ end }}</button>
+                                </form>
+                                {{ if .VisionKeyMasked }}
+                                <form method="POST" action="/profile/vision-key">
+                                    <button type="submit" class="btn btn-secondary btn-sm" name="action" value="delete">{{ t .T "profile.ai.delete" }}</button>
+                                </form>
+                                {{ end }}
+                                <p style="margin:0.75rem 0 0 0;font-size:0.8rem;color:var(--text-muted);">{{ t .T "profile.ai.privacy" }}</p>
+                            </div>
+
                             <div class="settings-card">
                                 <h3>{{ t .T "profile.webhooks.title" }}</h3>
                                 <p>{{ t .T "profile.webhooks.desc" }}</p>
@@ -569,6 +599,7 @@
             if (tab && panels[tab]) return tab;
             if (params.get('delete_error') === '1' || params.get('reading_stats_reset') === '1' || params.get('reading_stats_reset') === '0') return 'account';
             if (params.get('api_token_revoked') === '1' || params.get('api_token_flash') || params.get('security') === '1') return 'integrations';
+            if (params.get('ai')) return 'integrations';
             if (params.get('webhook_error') || params.get('webhook_updated') === '1' || params.get('webhook_deleted') === '1' || params.get('webhook_test') === '1' || params.get('webhook_created') === '1') return 'integrations';
             if (params.get('logout_all') === '1' || params.get('google_linked') === '1' || params.get('google_unlinked') === '1' || params.get('google_error')
                 || params.get('webauthn_error') || params.get('webauthn_registered') === '1' || params.get('webauthn_deleted') === '1') return 'auth';

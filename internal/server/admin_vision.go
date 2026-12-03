@@ -27,7 +27,7 @@ const (
 	visionProviderOff = "off"
 )
 
-var visionSettingKeys = []string{settingVisionProvider, settingVisionModel, settingVisionAPIKey, settingVisionOllama}
+var visionSettingKeys = []string{settingVisionProvider, settingVisionModel, settingVisionAPIKey, settingVisionOllama, settingVisionShared}
 
 // Where a value comes from, shown next to each field.
 const (
@@ -44,6 +44,8 @@ type visionSettings struct {
 	ModelSource    string
 	APIKeySource   string
 	OllamaSource   string
+	Shared         bool // every account may use this provider (otherwise: personal keys only)
+	SharedSource   string
 	HasAdmin       bool // at least one value saved from the admin UI
 }
 
@@ -89,6 +91,11 @@ func (a *App) loadVisionSettings() visionSettings {
 	pick(&vs.Model, &vs.ModelSource, admin, settingVisionModel, envModel)
 	pick(&vs.APIKey, &vs.APIKeySource, admin, settingVisionAPIKey, envKey)
 	pick(&vs.OllamaURL, &vs.OllamaSource, admin, settingVisionOllama, envURL)
+	if v, ok := admin[settingVisionShared]; ok {
+		vs.Shared, vs.SharedSource = v == "1", visionSourceAdmin
+	} else if a.Settings != nil && a.Settings.VisionShared {
+		vs.Shared, vs.SharedSource = true, visionSourceEnv
+	}
 	return vs
 }
 
@@ -130,6 +137,7 @@ func (a *App) renderAdminVision(w http.ResponseWriter, r *http.Request) {
 		"Vision":             vs,
 		"VisionSelected":     selected,
 		"VisionKeyMasked":    maskSecret(vs.APIKey),
+		"VisionUserKeys":     a.countUserVisionKeys(),
 		"VisionStatus":       status,
 		"VisionStatusError":  statusErr,
 		"VisionDefaultModel": map[string]string{"anthropic": vision.DefaultAnthropicModel, "ollama": vision.DefaultOllamaModel},
@@ -205,6 +213,11 @@ func (a *App) saveAdminVision(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	save(settingVisionProvider, stored)
+	shared := "0"
+	if r.PostFormValue("shared") == "1" {
+		shared = "1"
+	}
+	save(settingVisionShared, shared)
 	save(settingVisionModel, model)
 	save(settingVisionOllama, ollamaURL)
 	switch {
@@ -221,6 +234,7 @@ func (a *App) saveAdminVision(w http.ResponseWriter, r *http.Request) {
 	resetVisionAnalyzer()
 	a.logAdminAction(r, "vision_settings_update", "settings", "vision", map[string]any{
 		"provider":    stored,
+		"shared":      shared == "1",
 		"model":       model,
 		"ollama_url":  ollamaURL,
 		"key_changed": apiKey != "" || clearKey,

@@ -44,7 +44,7 @@ func (a *anthropicAnalyzer) Check(ctx context.Context) error {
 		if errors.As(err, &apiErr) {
 			switch apiErr.StatusCode {
 			case 401, 403:
-				return errors.New("vision: invalid Anthropic API key")
+				return ErrInvalidKey
 			case 404:
 				return fmt.Errorf("vision: unknown model %q", a.model)
 			}

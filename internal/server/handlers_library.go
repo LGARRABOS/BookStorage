@@ -40,10 +40,11 @@ func (a *App) HandleLibraryHome(w http.ResponseWriter, r *http.Request) {
 		"ScanRunning": scanRunning,
 		// FurnitureList (slice) — do not pass as "Furniture": library_topbar
 		// expects a single furniture row with .ID (slice.ID panics → 500).
-		"FurnitureList":     furniture,
-		"SearchQ":           q,
-		"SearchResults":     searchResults,
-		"ScanEnabled":       a.libraryScanEnabled(),
+		"FurnitureList": furniture,
+		"SearchQ":       q,
+		"SearchResults": searchResults,
+		// The scan page explains how to enable the AI, so its link is always shown.
+		"ScanEnabled":       true,
 		"MobileTopbarTitle": i18n.T(lang)["library.title"],
 	}))
 }
@@ -131,7 +132,7 @@ func (a *App) HandleLibraryFurnitureView(w http.ResponseWriter, r *http.Request)
 		"Shelves":           shelves,
 		"Placements":        places,
 		"FurnitureID":       furnitureID,
-		"ScanEnabled":       a.libraryScanEnabled(),
+		"ScanEnabled":       a.libraryScanEnabledFor(userID),
 		"MobileTopbarTitle": furn.Name,
 		"PageTitle":         i18n.T(lang)["library.grid.title"],
 	}))

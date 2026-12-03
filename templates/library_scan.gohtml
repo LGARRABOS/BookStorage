@@ -9,7 +9,7 @@
     <title>{{ t .T "library.scan.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=15">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=16">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -37,14 +37,8 @@
             <section class="form-card library-scan-disabled">
                 <h2>{{ t .T "library.scan.disabled_title" }}</h2>
                 <p>{{ t .T "library.scan.disabled_body" }}</p>
-<pre class="library-scan-env"># Claude (Anthropic)
-BOOKSTORAGE_VISION_PROVIDER=anthropic
-BOOKSTORAGE_ANTHROPIC_API_KEY=sk-ant-...
-
-# {{ t .T "library.scan.disabled_or" }} Ollama
-BOOKSTORAGE_VISION_PROVIDER=ollama
-BOOKSTORAGE_OLLAMA_URL=http://127.0.0.1:11434
-BOOKSTORAGE_VISION_MODEL=qwen2.5vl:7b</pre>
+<p><a class="btn btn-primary" href="/profile?tab=integrations#ai-key">{{ t .T "library.scan.disabled_add_key" }}</a></p>
+                {{ if .IsAdmin }}<p class="library-scan-disabled-admin">{{ t .T "library.scan.disabled_admin" }} <a href="/admin/vision">{{ t .T "library.scan.disabled_admin_link" }}</a></p>{{ end }}
             </section>
             {{ else }}
 

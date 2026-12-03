@@ -80,8 +80,11 @@ Scans run in a background queue that respects each API's rate limit (the scan wa
 | `BOOKSTORAGE_ANTHROPIC_API_KEY` | API key for `anthropic` (falls back to `ANTHROPIC_API_KEY`) |
 | `BOOKSTORAGE_OLLAMA_URL` | Ollama server, default `http://127.0.0.1:11434` |
 | `BOOKSTORAGE_VISION_MODEL` | Model override. Defaults: `claude-opus-5-5` / `qwen2.5vl:7b` |
+| `BOOKSTORAGE_VISION_SHARED` | `true` lets every account use the server's provider. Default `false` |
 
 With `anthropic`, photos are sent to the Anthropic API, and the last-resort identification can search the web (about $0.01 per search, only for spines no catalogue found). With `ollama`, they never leave your network and the model answers from memory. When the model fails (invalid key, no credit…), the review shows its error message.
+
+By default the server's provider is not shared: each account enters its own Claude API key under **Profile › Integrations**, and its scans are billed to that key. An admin can share the server's provider with every account (option off by default); a personal key still wins over it.
 
 Admins can also set all of this from the web UI, under **Administration › Photo scan** (with a connection test). Values saved there override the environment variables and apply without a restart.
 

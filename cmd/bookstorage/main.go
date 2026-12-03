@@ -211,6 +211,7 @@ func main() {
 	mux.HandleFunc("POST /profile/delete", app.RequireLogin(app.MobileRedirectToMangaDashboard(app.HandleDeleteProfile)))
 	mux.HandleFunc("POST /profile/api-tokens", app.RequireLogin(app.HandleCreateAPIToken))
 	mux.HandleFunc("POST /profile/api-tokens/revoke/{id}", app.RequireLogin(app.HandleRevokeAPIToken))
+	mux.HandleFunc("POST /profile/vision-key", app.RequireLogin(app.HandleProfileVisionKey))
 	mux.HandleFunc("POST /profile/webhooks", app.RequireLogin(app.MobileRedirectToMangaDashboard(app.HandleCreateWebhook)))
 	mux.HandleFunc("POST /profile/webhooks/{id}", app.RequireLogin(app.MobileRedirectToMangaDashboard(app.HandleUpdateWebhook)))
 	mux.HandleFunc("POST /profile/webhooks/{id}/delete", app.RequireLogin(app.MobileRedirectToMangaDashboard(app.HandleDeleteWebhook)))

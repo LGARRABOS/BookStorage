@@ -104,6 +104,9 @@ type Config struct {
 // ErrDisabled is returned by New when no provider is configured.
 var ErrDisabled = errors.New("vision: no provider configured")
 
+// ErrInvalidKey is returned by Check when Anthropic refuses the API key.
+var ErrInvalidKey = errors.New("vision: invalid Anthropic API key")
+
 // New builds the analyzer for cfg. It returns ErrDisabled when cfg.Provider is empty.
 func New(cfg Config) (Analyzer, error) {
 	switch strings.ToLower(strings.TrimSpace(cfg.Provider)) {

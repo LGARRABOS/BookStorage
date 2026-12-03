@@ -78,8 +78,11 @@ Les scans passent par une file d'attente en arrière-plan qui respecte les limit
 | `BOOKSTORAGE_ANTHROPIC_API_KEY` | Clé API pour `anthropic` (sinon `ANTHROPIC_API_KEY`) |
 | `BOOKSTORAGE_OLLAMA_URL` | Serveur Ollama, par défaut `http://127.0.0.1:11434` |
 | `BOOKSTORAGE_VISION_MODEL` | Modèle à utiliser. Par défaut : `claude-opus-5-5` / `qwen2.5vl:7b` |
+| `BOOKSTORAGE_VISION_SHARED` | `true` permet à tous les comptes d'utiliser le fournisseur du serveur. Par défaut `false` |
 
 Avec `anthropic`, les photos sont envoyées à l'API Anthropic, et l'identification de dernier recours peut chercher sur le web (environ 0,01 $ par recherche, seulement pour les tranches qu'aucun catalogue n'a trouvées). Avec `ollama`, elles ne quittent pas votre réseau et le modèle répond de mémoire. Quand le modèle échoue (clé invalide, plus de crédit…), la revue affiche son message d'erreur.
+
+Par défaut, le fournisseur du serveur n'est pas partagé : chaque compte saisit sa propre clé API Claude dans **Profil › Intégrations**, et ses scans sont facturés sur cette clé. Un administrateur peut partager le fournisseur du serveur avec tous les comptes (option désactivée par défaut) ; une clé personnelle reste prioritaire.
 
 Les administrateurs peuvent aussi tout régler depuis l'interface web, dans **Administration › Scan photo** (avec un test de connexion). Les valeurs enregistrées là remplacent les variables d'environnement et s'appliquent sans redémarrage.
 

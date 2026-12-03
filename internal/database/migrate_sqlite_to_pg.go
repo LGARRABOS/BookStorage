@@ -82,6 +82,7 @@ var sqliteToPostgresCopyTables = []sqliteCopySpec{
 	{table: "password_reset_tokens", cols: []string{"token_hash", "user_id", "created_at", "expires_at", "used_at"}},
 	{table: "webauthn_challenges", cols: []string{"challenge_key", "user_id", "session_data", "expires_at"}},
 	{table: "app_settings", cols: []string{"key", "value", "updated_at"}},
+	{table: "user_vision_keys", cols: []string{"user_id", "api_key", "updated_at"}},
 }
 
 var postgresSerialTables = []string{
@@ -96,7 +97,7 @@ const postgresTruncateForMigration = `TRUNCATE TABLE
 	library_placements, library_shelves, library_furniture,
 	works, anime_works, bd_works, manga_phys_works,
 	reading_activity_daily, api_tokens, login_attempts,
-	user_catalog_blocklist, admin_audit_log, app_settings,
+	user_catalog_blocklist, admin_audit_log, app_settings, user_vision_keys,
 	library_scan_photos, library_scan_jobs,
 	webauthn_credentials, webauthn_challenges, password_reset_tokens,
 	dismissed_recommendations, sessions, csv_import_sessions,

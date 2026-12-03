@@ -253,7 +253,7 @@ func (a *App) processScanJob(id string) {
 	if err := a.DB.QueryRow(`SELECT user_id, COALESCE(scan_json, '') FROM library_scan_jobs WHERE id = ?`, id).Scan(&userID, &scanJSON); err != nil {
 		return
 	}
-	an, err := a.visionAnalyzer()
+	an, _, err := a.visionAnalyzerFor(userID)
 	if err != nil || an == nil {
 		a.failScanJob(id, "disabled")
 		return
@@ -342,11 +342,11 @@ func (a *App) HandleAPILibraryScan(w http.ResponseWriter, r *http.Request) {
 		writeScanJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "forbidden"})
 		return
 	}
-	if an, err := a.visionAnalyzer(); err != nil || an == nil {
+	userID, _ := a.currentUserID(r)
+	if an, _, err := a.visionAnalyzerFor(userID); err != nil || an == nil {
 		writeScanJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "disabled"})
 		return
 	}
-	userID, _ := a.currentUserID(r)
 	var active int
 	_ = a.DB.QueryRow(`SELECT COUNT(*) FROM library_scan_jobs WHERE user_id = ? AND state IN (?, ?, ?, ?)`,
 		userID, scanStateQueued, scanStateReading, scanStateResolving, scanStateIdentifying).Scan(&active)

@@ -184,6 +184,7 @@ func Load(rootPath string) (*Settings, error) {
 		VisionModel:              strings.TrimSpace(os.Getenv("BOOKSTORAGE_VISION_MODEL")),
 		AnthropicAPIKey:          firstNonEmptyEnv("BOOKSTORAGE_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
 		OllamaURL:                strings.TrimRight(strings.TrimSpace(os.Getenv("BOOKSTORAGE_OLLAMA_URL")), "/"),
+		VisionShared:             envBoolOr("BOOKSTORAGE_VISION_SHARED", false),
 		MetricsToken:             strings.TrimSpace(os.Getenv("BOOKSTORAGE_METRICS_TOKEN")),
 		TrustProxy:               envBoolOr("BOOKSTORAGE_TRUST_PROXY", false),
 		PublicOrigin:             publicOrigin,

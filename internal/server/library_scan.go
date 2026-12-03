@@ -71,12 +71,6 @@ func (a *App) visionAnalyzer() (vision.Analyzer, error) {
 	return visionShared, visionInitErr
 }
 
-// libraryScanEnabled is exposed to templates (button on the library home).
-func (a *App) libraryScanEnabled() bool {
-	an, err := a.visionAnalyzer()
-	return err == nil && an != nil
-}
-
 // ---------- title matching ----------
 
 var accentReplacer = strings.NewReplacer(
@@ -595,7 +589,7 @@ func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID, _ := a.currentUserID(r)
-	an, _ := a.visionAnalyzer()
+	an, scanSource, _ := a.visionAnalyzerFor(userID)
 	provider := ""
 	if an != nil {
 		provider = an.Name()
@@ -619,6 +613,7 @@ func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
 		"ScanI18n":          scanI18n,
 		"ScanEnabled":       an != nil,
 		"ScanProvider":      provider,
+		"ScanSource":        scanSource,
 		"ScanMaxPhotos":     vision.MaxImages,
 		"ScanFurniture":     a.scanFurnitureOptions(userID),
 		"ScanPreset":        preset,

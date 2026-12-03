@@ -263,4 +263,13 @@ CREATE TABLE IF NOT EXISTS library_scan_photos (
 	FOREIGN KEY (job_id) REFERENCES library_scan_jobs(id) ON DELETE CASCADE
 );
 `},
+	// Each account can bring its own Claude API key for the photo scan.
+	{Version: 29, Name: "user_vision_keys", Up: `
+CREATE TABLE IF NOT EXISTS user_vision_keys (
+	user_id INTEGER PRIMARY KEY,
+	api_key TEXT NOT NULL,
+	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+`},
 }

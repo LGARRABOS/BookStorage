@@ -69,7 +69,7 @@ func TestAdminVisionSettings(t *testing.T) {
 
 	// "off" disables the scan even though the env says ollama.
 	postAdminVision(t, app, session, url.Values{"provider": {"off"}})
-	if app.libraryScanEnabled() {
+	if an, _ := app.visionAnalyzer(); an != nil {
 		t.Fatal("scan should be disabled")
 	}
 

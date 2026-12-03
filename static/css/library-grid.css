@@ -1341,15 +1341,13 @@ body.library-iso-body .library-iso-header-actions .btn-secondary:hover {
   max-width: 62ch;
 }
 
-.library-scan-env {
-  margin: 0.75rem 0 0;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-md);
-  background: #0b1220;
-  border: 1px solid var(--lib-panel-border);
-  color: #c7d2fe;
-  font-size: 0.82rem;
-  overflow-x: auto;
+.library-scan-disabled h2 {
+  color: var(--lib-text);
+}
+
+.library-scan-disabled p {
+  max-width: 70ch;
+  color: var(--lib-muted);
 }
 
 .library-scan-upload {

@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
     <link rel="stylesheet" href="/static/css/admin.css">
-    <link rel="stylesheet" href="/static/css/pages/admin-vision.css?v=1">
+    <link rel="stylesheet" href="/static/css/pages/admin-vision.css?v=2">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body>
@@ -64,6 +64,15 @@
                                 <span><strong>{{ t .T "admin.vision.p_ollama" }}</strong><small>{{ t .T "admin.vision.p_ollama_hint" }}</small></span>
                             </label>
                         </fieldset>
+
+                        <div class="vision-field vision-shared" data-for="anthropic ollama">
+                            <label class="vision-inline">
+                                <input type="checkbox" name="shared" value="1"{{ if .Vision.Shared }} checked{{ end }}>
+                                <strong>{{ t .T "admin.vision.shared" }}</strong>{{ if eq .Vision.SharedSource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}
+                            </label>
+                            <small class="vision-muted">{{ t .T "admin.vision.shared_hint" }}</small>
+                            <small class="vision-muted">{{ tf .T "admin.vision.user_keys" "n" .VisionUserKeys }}</small>
+                        </div>
 
                         <div class="vision-field" data-for="anthropic">
                             <label for="vision-key">{{ t .T "admin.vision.api_key" }}{{ if eq .Vision.APIKeySource "env" }} <span class="vision-src">{{ t .T "admin.vision.from_env" }}</span>{{ end }}</label>
