@@ -64,6 +64,10 @@ func TestBundledPWAManifestIconPathsExist(t *testing.T) {
 			t.Fatalf("unexpected icon path %q", p)
 		}
 		rel := strings.TrimPrefix(p, "/static/")
+		// Les icônes portent un ?v=… pour forcer le rechargement : on l'ignore ici.
+		if i := strings.IndexByte(rel, '?'); i >= 0 {
+			rel = rel[:i]
+		}
 		full := filepath.Join(root, "static", filepath.FromSlash(rel))
 		if _, err := os.Stat(full); err != nil {
 			t.Fatalf("missing bundled file for manifest icon %q: %v", p, err)

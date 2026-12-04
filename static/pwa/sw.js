@@ -1,5 +1,5 @@
-// build: 20261130-4
-const CACHE_NAME = 'bookstorage-v22';
+// build: 20261204-1
+const CACHE_NAME = 'bookstorage-v23';
 const STATIC_ASSETS = [
   '/static/css/base.css',
   '/static/css/brand.css',
@@ -16,11 +16,11 @@ const STATIC_ASSETS = [
   '/static/js/work-status-picker.js',
   '/static/pwa/manifest.json',
   '/static/pwa/offline.html',
-  '/static/brand/pwa/icon-192.png',
-  '/static/brand/pwa/icon-512.png',
-  '/static/brand/favicon/favicon-32.png',
-  '/static/brand/favicon/favicon-16.png',
-  '/static/brand/logos/logo.png',
+  '/static/brand/pwa/icon-192.png?v=hibou1',
+  '/static/brand/pwa/icon-512.png?v=hibou1',
+  '/static/brand/favicon/favicon-32.png?v=hibou1',
+  '/static/brand/favicon/favicon-16.png?v=hibou1',
+  '/static/brand/logos/logo.png?v=hibou1',
 ];
 
 self.addEventListener('install', event => {
