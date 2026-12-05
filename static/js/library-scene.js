@@ -1236,6 +1236,7 @@ export function createLibraryScene(container, options) {
     setActive: setActive,
     setArrange: setArrange,
     setArrangeTarget: setArrangeTarget,
+    cancelPendingSave: function () { clearTimeout(nudgeTimer); },
     colorFor: colorFor,
     zoomIn: function () { dolly(0.82); },
     zoomOut: function () { dolly(1.22); },

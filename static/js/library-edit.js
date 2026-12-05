@@ -455,6 +455,9 @@
   if (arrangeReset) {
     arrangeReset.addEventListener("click", function () {
       if (!confirm(i18n.resetConfirm)) return;
+      // Drop a layout save still queued from the last drag, or it would land after the reset.
+      clearTimeout(layoutTimer);
+      if (scene3d && scene3d.cancelPendingSave) scene3d.cancelPendingSave();
       postEdit({ action: "reset_layout" }).then(function (r) {
         if (!r || !r.ok) return;
         shelves = shelves.map(function (s) {
