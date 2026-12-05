@@ -105,6 +105,7 @@ func scanScanJob(sc interface{ Scan(...any) error }, withResult bool) (scanJobVi
 	if resultJSON != "" {
 		var res scanResult
 		if json.Unmarshal([]byte(resultJSON), &res) == nil {
+			scanToColumns(&res) // result saved before shelves became columns
 			st := res.Stats
 			v.Stats = &st
 			if withResult {
@@ -306,6 +307,7 @@ func (a *App) processScanJob(id string) {
 	cancel()
 	rematchScanAdds(&res, cands)
 	recountScan(&res)
+	scanToColumns(&res)
 
 	b, _ := json.Marshal(res)
 	_, _ = a.DB.Exec(`UPDATE library_scan_jobs SET state = ?, waiting = 0, message = NULL, result_json = ?,

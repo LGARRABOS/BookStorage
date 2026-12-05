@@ -134,7 +134,7 @@ func buildPrompt(n int, hints Hints) string {
 	var b strings.Builder
 	b.WriteString("You are looking at ")
 	if n > 1 {
-		fmt.Fprintf(&b, "%d photos of the same piece of furniture: either the whole bookcase, or close-ups of its shelves given from top to bottom.", n)
+		fmt.Fprintf(&b, "%d photos of the same piece of furniture: either the whole bookcase, or close-ups of parts of it. Close-ups are usually given column by column, from LEFT to RIGHT (each photo showing one vertical column of cubbies, top to bottom). Put each part at its place in the grid of the whole furniture: a column photographed alone becomes the next cubby to the right in every row it spans.", n)
 	} else {
 		b.WriteString("a photo of a bookcase (manga, comics, books).")
 	}

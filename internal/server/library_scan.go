@@ -314,6 +314,35 @@ type scanResult struct {
 	// Warnings lists what went wrong during the lookups ("anilist", "mangadex", "openlibrary",
 	// "ai"): those services did not answer, so some spines may stay unidentified.
 	Warnings []string `json:"warnings,omitempty"`
+	// Columns: Rows hold the COLUMNS of the furniture (left to right), each with its cubbies
+	// from the top, like library_shelves. The vision model reads levels; see scanToColumns.
+	Columns bool `json:"columns,omitempty"`
+}
+
+// scanToColumns turns the levels read on the photo (rows of cubbies, top to bottom) into
+// the shelves of the app, which are columns: cubby c of level r becomes cubby r of column c.
+func scanToColumns(res *scanResult) {
+	if res == nil || res.Columns {
+		return
+	}
+	cols := 0
+	for _, r := range res.Rows {
+		cols = max(cols, len(r.Cases))
+	}
+	out := make([]scanRowOut, 0, cols)
+	for c := 0; c < cols; c++ {
+		col := scanRowOut{Label: rowLabel(c), Cases: make([]scanCaseOut, 0, len(res.Rows))}
+		for _, r := range res.Rows {
+			cs := scanCaseOut{Books: []scanBookOut{}}
+			if c < len(r.Cases) {
+				cs = r.Cases[c]
+			}
+			col.Cases = append(col.Cases, cs)
+		}
+		out = append(out, col)
+	}
+	res.Rows = out
+	res.Columns = true
 }
 
 func rowLabel(i int) string {

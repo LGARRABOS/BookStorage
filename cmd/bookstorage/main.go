@@ -310,6 +310,7 @@ func main() {
 	defer proberCancel()
 	app.StartBackgroundProber(proberCtx, 5*time.Minute)
 	app.StartWebhookWorker(proberCtx)
+	app.ConvertLibraryToColumns()
 	app.ResumeLibraryScans()
 
 	addr := settings.Host + ":" + strconv.Itoa(settings.Port)
