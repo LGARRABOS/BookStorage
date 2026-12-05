@@ -87,7 +87,7 @@ func (a *App) HandleLibraryFurnitureNew(w http.ResponseWriter, r *http.Request) 
 		}
 		// Seed shelf A with 10 cases by default.
 		_, _ = a.DB.Exec(
-			`INSERT INTO library_shelves (furniture_id, label, case_count, books_per_case, sort_order) VALUES (?, 'A', 10, 8, 0)`,
+			`INSERT INTO library_shelves (furniture_id, label, case_count, books_per_case, sort_order) VALUES (?, 'A', 5, 8, 0)`,
 			id,
 		)
 		http.Redirect(w, r, pathLibraryFurniturePrefix+strconv.FormatInt(id, 10)+"/edit", http.StatusFound)

@@ -39,8 +39,8 @@ func TestLibraryFurnitureLayout_SaveClampAndReset(t *testing.T) {
 	res, _ = db.Exec(`INSERT INTO library_shelves (furniture_id, label, case_count, books_per_case, sort_order) VALUES (?, 'A', 1, 8, 0)`, otherF)
 	otherS, _ := res.LastInsertId()
 
-	layout := `{"` + strconv.FormatInt(sid, 10) + `":{"y":42.04,"h":5000,"cases":[{"x":-30,"w":25.55},{"x":0,"w":1}]},` +
-		`"` + strconv.FormatInt(otherS, 10) + `":{"y":1,"h":30,"cases":[{"x":0,"w":20}]}}`
+	layout := `{"` + strconv.FormatInt(sid, 10) + `":{"x":42.04,"w":5000,"cases":[{"y":30,"h":25.55},{"y":-5,"h":1}]},` +
+		`"` + strconv.FormatInt(otherS, 10) + `":{"x":1,"w":30,"cases":[{"y":10,"h":20}]}}`
 	if code := postFurnitureEdit(t, app, fid, url.Values{"action": {"save_layout"}, "layout": {layout}}); code != http.StatusNoContent {
 		t.Fatalf("save_layout status=%d", code)
 	}
@@ -49,7 +49,7 @@ func TestLibraryFurnitureLayout_SaveClampAndReset(t *testing.T) {
 		t.Fatalf("shelves=%+v err=%v", shelves, err)
 	}
 	l := shelves[0].Layout
-	if l.Y != 42 || l.H != libraryLayoutMaxRowH || len(l.Cases) != 2 || l.Cases[0].W != 25.6 || l.Cases[1].W != libraryLayoutMinCaseW {
+	if l.X != 42 || l.W != libraryLayoutMaxColW || len(l.Cases) != 2 || l.Cases[0].H != 25.6 || l.Cases[1].Y != 0 || l.Cases[1].H != libraryLayoutMinCaseH {
 		t.Fatalf("layout not clamped: %+v", l)
 	}
 	others, _ := app.listLibraryShelves(int(otherF))
@@ -58,7 +58,7 @@ func TestLibraryFurnitureLayout_SaveClampAndReset(t *testing.T) {
 	}
 
 	// Wrong cubby count: the layout is refused and cleared.
-	bad := `{"` + strconv.FormatInt(sid, 10) + `":{"y":10,"h":30,"cases":[{"x":0,"w":20}]}}`
+	bad := `{"` + strconv.FormatInt(sid, 10) + `":{"x":10,"w":30,"cases":[{"y":10,"h":20}]}}`
 	_ = postFurnitureEdit(t, app, fid, url.Values{"action": {"save_layout"}, "layout": {bad}})
 	shelves, _ = app.listLibraryShelves(int(fid))
 	if shelves[0].Layout != nil {

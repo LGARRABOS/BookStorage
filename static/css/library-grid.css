@@ -2574,3 +2574,22 @@ body.library-scan-lightbox-open {
 .library-scan-case.is-removed .library-scan-removed {
   margin: 0.4rem 0 0;
 }
+
+/* 2D fallback (no WebGL): shelves are columns, slots stack from the top. */
+.library-iso-grid {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.library-iso-grid .library-iso-row {
+  flex-direction: column;
+}
+
+.library-iso-grid .library-iso-row-label {
+  width: auto;
+  height: 1.65rem;
+}
+
+.library-iso-grid .library-iso-cubbies {
+  flex-direction: column;
+}

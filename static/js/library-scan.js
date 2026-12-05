@@ -1006,7 +1006,7 @@
       updateScene();
       return;
     }
-    import("/static/js/library-scene.js?v=1")
+    import("/static/js/library-scene.js?v=3")
       .then(function (mod) {
         scene3d = mod.createLibraryScene(stage, {
           interactive: true,

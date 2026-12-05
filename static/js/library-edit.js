@@ -339,7 +339,7 @@
 
   function addShelf() {
     var label = nextLabel();
-    var cases = parseInt(newCasesEl && newCasesEl.value ? newCasesEl.value : "10", 10) || 10;
+    var cases = parseInt(newCasesEl && newCasesEl.value ? newCasesEl.value : "5", 10) || 5;
     cases = Math.max(1, Math.min(50, cases));
     var books = clampBooks(newBooksEl && newBooksEl.value ? newBooksEl.value : 8);
     var body = new URLSearchParams();
@@ -473,7 +473,7 @@
 
   // Upgrade the preview to the WebGL bookcase when available.
   if (stage) {
-    import("/static/js/library-scene.js?v=2")
+    import("/static/js/library-scene.js?v=3")
       .then(function (mod) {
         scene3d = mod.createLibraryScene(stage, {
           interactive: false,

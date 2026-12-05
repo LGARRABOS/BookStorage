@@ -2,8 +2,9 @@
 //
 // createLibraryScene(container, options) builds a real 3D piece of furniture from
 // the shelves / placements returned by /api/library/furniture/{id}:
-//   - shelves are stacked rows (first shelf on top), each split in `case_count` cubbies;
-//   - `books_per_case` sizes the cubby width (≈ how many tomes fit side by side);
+//   - shelves are columns (first shelf on the left), each split in `case_count` cubbies
+//     stacked from the top (case 1 = top);
+//   - `books_per_case` sizes the column width (≈ how many tomes fit side by side);
 //   - every placement is a book standing in its cubby, spine facing the viewer,
 //     with the series title and tome number painted on the spine.
 //
@@ -265,125 +266,123 @@ function makeRowBadgeCanvas(text) {
 
 /* ---------- layout ---------- */
 
-// A shelf may carry a `layout` set in the editor ({y, h, cases: [{x, w}]}, cm) so the
-// drawing matches the real piece of furniture; otherwise rows are stacked evenly.
+// A shelf is a column of cubbies: first shelf on the left, case 1 at the top.
+// It may carry a `layout` set in the editor ({x, w, cases: [{y, h}]}, cm) so the drawing
+// matches the real piece of furniture: x/w place the column, each cubby has its own
+// bottom y and inner height. Otherwise columns stand side by side, cubbies share the height.
 function validLayout(s) {
   const l = s && s.layout;
   if (!l || !Array.isArray(l.cases) || !l.cases.length) return null;
-  if (!isFinite(l.y) || !isFinite(l.h) || l.h <= 0) return null;
+  if (!isFinite(l.x) || !isFinite(l.w) || l.w <= 0) return null;
   for (const c of l.cases) {
-    if (!c || !isFinite(c.x) || !isFinite(c.w) || c.w <= 0) return null;
+    if (!c || !isFinite(c.y) || !isFinite(c.h) || c.h <= 0) return null;
   }
   return l;
+}
+
+function columnWidth(s) {
+  return Math.max(CUBBY_MIN_W, clampBooks(s.books_per_case) * 1.75 + 2);
+}
+
+// Cubbies 1..cc stacked from the top of [y0, y1].
+function stackCases(x, w, y0, y1, cc) {
+  const h = Math.max(4, (y1 - y0 - (cc - 1) * BOARD) / cc);
+  const out = [];
+  for (let c = 1; c <= cc; c++) {
+    const yb = y1 - c * h - (c - 1) * BOARD;
+    out.push({ caseNum: c, xLeft: x, xRight: x + w, w: w, yBottom: yb, h: h });
+  }
+  return out;
 }
 
 function casesFromLayout(l, cc) {
   if (l.cases.length === cc) {
     return l.cases.map(function (c, i) {
-      return { caseNum: i + 1, xLeft: c.x, xRight: c.x + c.w, w: c.w };
+      return { caseNum: i + 1, xLeft: l.x, xRight: l.x + l.w, w: l.w, yBottom: c.y, h: c.h };
     });
   }
-  // The cubby count changed since the layout was saved: spread them over the same span.
-  let x0 = Infinity;
-  let x1 = -Infinity;
+  // The cubby count changed since the layout was saved: spread them over the same height.
+  let y0 = Infinity;
+  let y1 = -Infinity;
   l.cases.forEach(function (c) {
-    x0 = Math.min(x0, c.x);
-    x1 = Math.max(x1, c.x + c.w);
+    y0 = Math.min(y0, c.y);
+    y1 = Math.max(y1, c.y + c.h);
   });
-  const w = Math.max(4, (x1 - x0 - (cc - 1) * BOARD) / cc);
-  const out = [];
-  for (let c = 1; c <= cc; c++) {
-    const xl = x0 + (c - 1) * (w + BOARD);
-    out.push({ caseNum: c, xLeft: xl, xRight: xl + w, w: w });
-  }
-  return out;
+  return stackCases(l.x, l.w, y0, y1, cc);
 }
 
 function computeLayout(shelves) {
-  const rows = shelves.slice().sort(shelfOrder);
-  let innerW = 0;
-  rows.forEach(function (s) {
-    const cc = Math.max(1, s.case_count | 0);
-    const need = Math.max(CUBBY_MIN_W, clampBooks(s.books_per_case) * 1.75 + 2);
-    innerW = Math.max(innerW, cc * need + (cc - 1) * BOARD);
+  const cols = shelves.slice().sort(shelfOrder);
+  let maxCases = 1;
+  let totalW = 0;
+  cols.forEach(function (s, i) {
+    maxCases = Math.max(maxCases, s.case_count | 0);
+    totalW += columnWidth(s) + (i ? BOARD : 0);
   });
-  if (!innerW) innerW = 4 * CUBBY_MIN_W;
-  const defaultH = PLINTH + rows.length * ROW_H + (rows.length + 1) * BOARD;
+  const y0 = PLINTH + BOARD;
+  const innerH = maxCases * ROW_H + (maxCases - 1) * BOARD;
 
-  // Rows placed by hand; rows without a layout yet (e.g. just added) go on top of them.
+  // Columns placed by hand; columns without a layout yet (e.g. just added) go on their right.
   let custom = false;
-  let stackY = 0;
-  let customMinX = Infinity;
-  let customMaxX = -Infinity;
-  rows.forEach(function (s) {
+  let stackX = -Infinity;
+  cols.forEach(function (s) {
     const l = validLayout(s);
     if (!l) return;
     custom = true;
-    stackY = Math.max(stackY, l.y + l.h + BOARD);
-    l.cases.forEach(function (c) {
-      customMinX = Math.min(customMinX, c.x);
-      customMaxX = Math.max(customMaxX, c.x + c.w);
-    });
+    stackX = Math.max(stackX, l.x + l.w + BOARD);
   });
-  const stackCx = custom ? (customMinX + customMaxX) / 2 : 0;
 
+  let x = -totalW / 2;
   const out = [];
-  rows.forEach(function (s, i) {
+  cols.forEach(function (s) {
     const cc = Math.max(1, s.case_count | 0);
     const l = validLayout(s);
     if (l) {
-      out.push({ shelf: s, yBottom: l.y, h: l.h, cases: casesFromLayout(l, cc), custom: true });
+      out.push({ shelf: s, x: l.x, w: l.w, cases: casesFromLayout(l, cc), custom: true });
       return;
     }
-    const cubbyW = (innerW - (cc - 1) * BOARD) / cc;
-    let yBottom;
-    let x0 = -innerW / 2;
+    const w = columnWidth(s);
+    let cx;
     if (custom) {
-      yBottom = stackY;
-      stackY += ROW_H + BOARD;
-      x0 += stackCx;
+      cx = stackX;
+      stackX += w + BOARD;
     } else {
-      // Row 0 is the top row.
-      yBottom = defaultH - BOARD - (i + 1) * ROW_H - i * BOARD;
+      cx = x;
+      x += w + BOARD;
     }
-    const cases = [];
-    for (let c = 1; c <= cc; c++) {
-      const xLeft = x0 + (c - 1) * (cubbyW + BOARD);
-      cases.push({ caseNum: c, xLeft: xLeft, xRight: xLeft + cubbyW, w: cubbyW });
-    }
-    out.push({ shelf: s, yBottom: yBottom, h: ROW_H, cases: cases, custom: false });
+    out.push({ shelf: s, x: cx, w: w, cases: stackCases(cx, w, y0, y0 + innerH, cc), custom: false });
   });
 
   // Carcass = bounding box of every cubby, standing on the floor.
   let minX = Infinity;
   let maxX = -Infinity;
-  let top = PLINTH + BOARD;
-  out.forEach(function (row) {
-    row.cases.forEach(function (c) {
-      minX = Math.min(minX, c.xLeft);
-      maxX = Math.max(maxX, c.xRight);
+  let top = y0;
+  out.forEach(function (col) {
+    minX = Math.min(minX, col.x);
+    maxX = Math.max(maxX, col.x + col.w);
+    col.cases.forEach(function (c) {
+      top = Math.max(top, c.yBottom + c.h);
     });
-    top = Math.max(top, row.yBottom + row.h);
   });
   if (!out.length) {
-    minX = -innerW / 2;
-    maxX = innerW / 2;
-    top = defaultH - BOARD;
+    minX = -2 * CUBBY_MIN_W;
+    maxX = 2 * CUBBY_MIN_W;
+    top = y0 + ROW_H;
   }
   minX -= BOARD;
   maxX += BOARD;
   const W = maxX - minX;
   const H = top + BOARD;
-  return { W: W, H: H, innerW: W - 2 * BOARD, minX: minX, maxX: maxX, cx: (minX + maxX) / 2, rows: out };
+  return { W: W, H: H, innerW: W - 2 * BOARD, minX: minX, maxX: maxX, cx: (minX + maxX) / 2, cols: out };
 }
 
 // Plain-object copy of the current drawing, used as the starting point of a manual layout.
-function layoutSnapshot(row) {
+function layoutSnapshot(col) {
   return {
-    y: round1(row.yBottom),
-    h: round1(row.h),
-    cases: row.cases.map(function (c) {
-      return { x: round1(c.xLeft), w: round1(c.w) };
+    x: round1(col.x),
+    w: round1(col.w),
+    cases: col.cases.map(function (c) {
+      return { y: round1(c.yBottom), h: round1(c.h) };
     }),
   };
 }
@@ -576,68 +575,64 @@ export function createLibraryScene(container, options) {
       byCase.get(k).push(p);
     });
 
-    // A board already drawn at this height (another row's floor or the carcass top)?
-    function boardAt(y, x0, x1, self) {
-      if (Math.abs(H - BOARD / 2 - y) < BOARD) return true;
-      return layout.rows.some(function (r) {
-        if (r === self) return false;
-        const rx0 = r.cases[0].xLeft;
-        const rx1 = r.cases[r.cases.length - 1].xRight;
-        return Math.abs(r.yBottom - BOARD / 2 - y) < BOARD && rx0 <= x0 + BOARD && rx1 >= x1 - BOARD;
-      });
+    // Boards already drawn, so neighbouring cubbies and columns share them.
+    const vBoards = [];
+    const hBoards = [];
+    function addH(y, x0, x1) {
+      if (Math.abs(H - BOARD / 2 - y) < BOARD * 0.6) return; // carcass top
+      if (hBoards.some(function (b) {
+        return Math.abs(b.y - y) < BOARD * 0.6 && b.x0 <= x0 + 0.1 && b.x1 >= x1 - 0.1;
+      })) return;
+      hBoards.push({ y: y, x0: x0, x1: x1 });
+      addBoard(group, x1 - x0, BOARD, DEPTH, (x0 + x1) / 2, y, 0, false);
+    }
+    function addV(x, y0, y1) {
+      if (Math.abs(x - (layout.minX + BOARD / 2)) < BOARD * 0.6) return; // carcass sides
+      if (Math.abs(x - (layout.maxX - BOARD / 2)) < BOARD * 0.6) return;
+      if (vBoards.some(function (b) {
+        return Math.abs(b.x - x) < BOARD * 0.6 && b.y0 <= y0 + 0.1 && b.y1 >= y1 - 0.1;
+      })) return;
+      vBoards.push({ x: x, y0: y0, y1: y1 });
+      addBoard(group, BOARD, y1 - y0, DEPTH - BACK, x, (y0 + y1) / 2, BACK / 2, true);
     }
 
-    layout.rows.forEach(function (row) {
-      const yb = row.yBottom;
-      const rh = row.h;
-      let rx0 = Infinity;
-      let rx1 = -Infinity;
-      row.cases.forEach(function (c) {
-        rx0 = Math.min(rx0, c.xLeft);
-        rx1 = Math.max(rx1, c.xRight);
+    layout.cols.forEach(function (col) {
+      let cy0 = Infinity;
+      let cy1 = -Infinity;
+      col.cases.forEach(function (c) {
+        cy0 = Math.min(cy0, c.yBottom);
+        cy1 = Math.max(cy1, c.yBottom + c.h);
       });
-      const boardW = rx1 - rx0 + 2 * BOARD - 0.02;
-      const rcx = (rx0 + rx1) / 2;
-      // Bottom board of this row, plus a top board when nothing closes it already.
-      addBoard(group, boardW, BOARD, DEPTH, rcx, yb - BOARD / 2, 0, false);
-      if (!boardAt(yb + rh + BOARD / 2, rx0, rx1, row)) {
-        addBoard(group, boardW, BOARD, DEPTH, rcx, yb + rh + BOARD / 2, 0, false);
-      }
-      // Vertical dividers on both sides of every cubby (shared when cubbies touch).
-      const posts = [];
-      row.cases.forEach(function (c) {
-        posts.push(c.xLeft - BOARD / 2, c.xRight + BOARD / 2);
-      });
-      posts.sort(function (a, b) { return a - b; });
-      let last = -Infinity;
-      posts.forEach(function (x) {
-        if (x - last < BOARD * 0.6) return;
-        last = x;
-        if (Math.abs(x - (layout.minX + BOARD / 2)) < BOARD * 0.6) return;
-        if (Math.abs(x - (layout.maxX - BOARD / 2)) < BOARD * 0.6) return;
-        addBoard(group, BOARD, rh, DEPTH - BACK, x, yb + rh / 2, BACK / 2, true);
+      // Side panels of the column, then the floor and ceiling of every cubby.
+      addV(col.x - BOARD / 2, cy0 - BOARD, cy1 + BOARD);
+      addV(col.x + col.w + BOARD / 2, cy0 - BOARD, cy1 + BOARD);
+      col.cases.forEach(function (c) {
+        addH(c.yBottom - BOARD / 2, col.x, col.x + col.w);
+        addH(c.yBottom + c.h + BOARD / 2, col.x, col.x + col.w);
       });
 
-      // Row badge on the left.
+      // Shelf badge above the column.
       const badge = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: cachedTexture("row:" + row.shelf.label, function () {
-            return makeRowBadgeCanvas(String(row.shelf.label || "?").charAt(0).toUpperCase());
+          map: cachedTexture("row:" + col.shelf.label, function () {
+            return makeRowBadgeCanvas(String(col.shelf.label || "?").charAt(0).toUpperCase());
           }),
           depthTest: true,
         })
       );
       badge.material.userData.owned = true;
       badge.scale.set(6, 6, 1);
-      badge.position.set(Math.min(rx0, layout.minX) - 5, yb + rh / 2, DEPTH / 2 - 4);
-      badge.userData = { shelfId: row.shelf.id, badge: true };
+      badge.position.set(col.x + col.w / 2, H + 4.5, DEPTH / 2 - 4);
+      badge.userData = { shelfId: col.shelf.id, badge: true };
       group.add(badge);
       badges.push(badge);
 
-      row.cases.forEach(function (cs) {
-        const key = row.shelf.id + ":" + cs.caseNum;
+      col.cases.forEach(function (cs) {
+        const yb = cs.yBottom;
+        const rh = cs.h;
+        const key = col.shelf.id + ":" + cs.caseNum;
         const cx = (cs.xLeft + cs.xRight) / 2;
-        const label = caseCode(row.shelf.label, cs.caseNum);
+        const label = caseCode(col.shelf.label, cs.caseNum);
 
         // Code sticker on the front edge of the board under the cubby.
         const plateW = Math.min(5.5, cs.w * 0.5);
@@ -657,10 +652,10 @@ export function createLibraryScene(container, options) {
         // Invisible pick volume.
         const hit = new THREE.Mesh(new THREE.BoxGeometry(cs.w, rh, DEPTH), hitMat);
         hit.position.set(cx, yb + rh / 2, 0);
-        hit.userData = { shelfId: row.shelf.id, caseNum: cs.caseNum, label: row.shelf.label, key: key, row: row, cs: cs };
+        hit.userData = { shelfId: col.shelf.id, caseNum: cs.caseNum, label: col.shelf.label, key: key, col: col, cs: cs };
         group.add(hit);
         hitBoxes.push(hit);
-        caseIndex.set(key, { row: row, cs: cs, hit: hit, cx: cx });
+        caseIndex.set(key, { col: col, cs: cs, hit: hit, cx: cx });
 
         // Books.
         const items = (byCase.get(key) || []).slice().sort(function (a, b) {
@@ -714,7 +709,7 @@ export function createLibraryScene(container, options) {
     const info = caseIndex.get(key);
     if (!info) return null;
     const g = new THREE.Group();
-    const geo = new THREE.BoxGeometry(Math.max(0.2, info.cs.w - 0.2), Math.max(0.2, info.row.h - 0.2), DEPTH - BACK - 0.4);
+    const geo = new THREE.BoxGeometry(Math.max(0.2, info.cs.w - 0.2), Math.max(0.2, info.cs.h - 0.2), DEPTH - BACK - 0.4);
     const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat);
     g.add(lines);
     if (withFill) {
@@ -723,7 +718,7 @@ export function createLibraryScene(container, options) {
     } else {
       geo.dispose();
     }
-    g.position.set(info.cx, info.row.yBottom + info.row.h / 2, BACK / 2 + 0.1);
+    g.position.set(info.cx, info.cs.yBottom + info.cs.h / 2, BACK / 2 + 0.1);
     return g;
   }
 
@@ -755,7 +750,7 @@ export function createLibraryScene(container, options) {
   function frameScene(keepView) {
     if (!layout) return;
     const W = layout.W + 14;
-    const H = layout.H;
+    const H = layout.H + 10; // shelf badges sit above the carcass
     const rect = container.getBoundingClientRect();
     const aspect = Math.max(0.3, rect.width / Math.max(1, rect.height));
     const vfov = (camera.fov * Math.PI) / 180;
@@ -956,17 +951,17 @@ export function createLibraryScene(container, options) {
     return raycaster.ray.intersectPlane(frontPlane, planePoint) ? planePoint.clone() : null;
   }
 
-  function rowFor(shelfId) {
+  function colFor(shelfId) {
     if (!layout) return null;
-    return layout.rows.find(function (r) { return r.shelf.id === shelfId; }) || null;
+    return layout.cols.find(function (c) { return c.shelf.id === shelfId; }) || null;
   }
 
-  // Freeze every row where it is drawn now, so moving one row never shifts the others.
+  // Freeze every column where it is drawn now, so moving one never shifts the others.
   function materializeAll() {
     if (!layout) return;
-    layout.rows.forEach(function (r) {
-      if (!r.custom || !validLayout(r.shelf) || r.shelf.layout.cases.length !== r.cases.length) {
-        r.shelf.layout = layoutSnapshot(r);
+    layout.cols.forEach(function (c) {
+      if (!c.custom || !validLayout(c.shelf) || c.shelf.layout.cases.length !== c.cases.length) {
+        c.shelf.layout = layoutSnapshot(c);
       }
     });
   }
@@ -984,6 +979,7 @@ export function createLibraryScene(container, options) {
   }
 
   // What a press at this point would grab: resize handles win over moving.
+  // Sides of a cubby = width of its shelf (column); top/bottom = height of that cubby.
   function grabAt(ev) {
     setNdc(ev);
     const pt = pointOnFront(ev);
@@ -993,48 +989,60 @@ export function createLibraryScene(container, options) {
     const hits = raycaster.intersectObjects(hitBoxes, false);
     if (!hits.length) return null;
     const u = hits[0].object.userData;
-    const row = u.row;
+    const col = u.col;
     const cs = u.cs;
-    const caseIdx = row.cases.indexOf(cs);
-    const tol = Math.max(0.8, Math.min(fitDistance * 0.012, cs.w * 0.25, row.h * 0.25));
-    if (pt.y > row.yBottom + row.h - tol) return { mode: "height", shelfId: row.shelf.id, caseIdx: null, pt: pt };
-    if (arrangeTarget === "shelf") return { mode: "shelf", shelfId: row.shelf.id, caseIdx: null, pt: pt };
-    if (pt.x < cs.xLeft + tol) return { mode: "left", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
-    if (pt.x > cs.xRight - tol) return { mode: "right", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
-    return { mode: "case", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
+    const caseIdx = col.cases.indexOf(cs);
+    const tol = Math.max(0.8, Math.min(fitDistance * 0.012, cs.w * 0.25, cs.h * 0.25));
+    const g = { shelfId: col.shelf.id, caseIdx: caseIdx, pt: pt };
+    if (pt.x < cs.xLeft + tol) g.mode = "left";
+    else if (pt.x > cs.xRight - tol) g.mode = "right";
+    else if (arrangeTarget === "shelf") g.mode = "shelf";
+    else if (pt.y > cs.yBottom + cs.h - tol) g.mode = "top";
+    else if (pt.y < cs.yBottom + tol) g.mode = "bottom";
+    else g.mode = "case";
+    if (g.mode === "left" || g.mode === "right" || g.mode === "shelf") g.caseIdx = null;
+    return g;
   }
 
-  const CURSORS = { shelf: "move", case: "move", left: "ew-resize", right: "ew-resize", height: "ns-resize" };
+  const CURSORS = {
+    shelf: "move", case: "move", left: "ew-resize", right: "ew-resize", top: "ns-resize", bottom: "ns-resize",
+  };
+  const MIN_Y = PLINTH + BOARD;
 
   function applyDrag(dx, dy) {
-    const row = rowFor(drag.shelfId);
-    if (!row) return;
+    const col = colFor(drag.shelfId);
+    if (!col) return;
     const o = drag.orig;
     const l = JSON.parse(JSON.stringify(o));
-    const minY = PLINTH + BOARD;
     if (drag.mode === "shelf") {
-      l.y = Math.max(minY, snap(o.y + dy));
-      l.cases.forEach(function (c, i) { c.x = round1(snap(o.cases[i].x + dx)); });
-    } else if (drag.mode === "height") {
-      l.h = Math.max(8, snap(o.h + dy));
+      const lowest = Math.min.apply(null, o.cases.map(function (c) { return c.y; }));
+      const dyc = Math.max(snap(dy), MIN_Y - lowest);
+      l.x = snap(o.x + dx);
+      l.cases.forEach(function (c, i) { c.y = round1(o.cases[i].y + dyc); });
+    } else if (drag.mode === "left") {
+      const nx = Math.min(snap(o.x + dx), o.x + o.w - 4);
+      l.w = o.w + (o.x - nx);
+      l.x = nx;
+    } else if (drag.mode === "right") {
+      l.w = Math.max(4, snap(o.w + dx));
     } else {
       const c = l.cases[drag.caseIdx];
       const oc = o.cases[drag.caseIdx];
       if (drag.mode === "case") {
-        c.x = snap(oc.x + dx);
-      } else if (drag.mode === "left") {
-        const nx = Math.min(snap(oc.x + dx), oc.x + oc.w - 4);
-        c.w = oc.w + (oc.x - nx);
-        c.x = nx;
-      } else if (drag.mode === "right") {
-        c.w = Math.max(4, snap(oc.w + dx));
+        c.y = Math.max(MIN_Y, snap(oc.y + dy));
+      } else if (drag.mode === "top") {
+        c.h = Math.max(4, snap(oc.h + dy));
+      } else if (drag.mode === "bottom") {
+        const ny = Math.min(Math.max(MIN_Y, snap(oc.y + dy)), oc.y + oc.h - 4);
+        c.h = oc.h + (oc.y - ny);
+        c.y = ny;
       }
-      c.x = round1(c.x);
-      c.w = round1(c.w);
+      c.y = round1(c.y);
+      c.h = round1(c.h);
     }
-    l.y = round1(l.y);
-    l.h = round1(l.h);
-    row.shelf.layout = l;
+    l.x = round1(l.x);
+    l.w = round1(l.w);
+    col.shelf.layout = l;
     rebuildPending = true;
   }
 
@@ -1042,17 +1050,20 @@ export function createLibraryScene(container, options) {
   // Arrow keys: 1 cm (0.1 cm with Shift), saved shortly after the last press.
   function nudge(dx, dy) {
     if (!selection) return;
-    const row = rowFor(selection.shelfId);
-    if (!row) return;
+    const col = colFor(selection.shelfId);
+    if (!col) return;
     materializeAll();
-    const l = JSON.parse(JSON.stringify(row.shelf.layout));
+    const l = JSON.parse(JSON.stringify(col.shelf.layout));
     if (selection.caseIdx == null) {
-      l.y = Math.max(PLINTH + BOARD, round1(l.y + dy));
-      l.cases.forEach(function (c) { c.x = round1(c.x + dx); });
+      const lowest = Math.min.apply(null, l.cases.map(function (c) { return c.y; }));
+      const dyc = Math.max(dy, MIN_Y - lowest);
+      l.x = round1(l.x + dx);
+      l.cases.forEach(function (c) { c.y = round1(c.y + dyc); });
     } else if (l.cases[selection.caseIdx]) {
-      l.cases[selection.caseIdx].x = round1(l.cases[selection.caseIdx].x + dx);
+      const c = l.cases[selection.caseIdx];
+      c.y = Math.max(MIN_Y, round1(c.y + dy));
     }
-    row.shelf.layout = l;
+    col.shelf.layout = l;
     rebuildPending = true;
     clearTimeout(nudgeTimer);
     nudgeTimer = setTimeout(notifyLayout, 400);
@@ -1060,13 +1071,10 @@ export function createLibraryScene(container, options) {
 
   function selectionFx() {
     if (!selection) return null;
-    const row = rowFor(selection.shelfId);
-    if (!row) return null;
-    if (selection.caseIdx != null) {
-      const cs = row.cases[selection.caseIdx];
-      return cs ? { shelfId: row.shelf.id, caseNum: cs.caseNum } : null;
-    }
-    return null;
+    const col = colFor(selection.shelfId);
+    if (!col || selection.caseIdx == null) return null;
+    const cs = col.cases[selection.caseIdx];
+    return cs ? { shelfId: col.shelf.id, caseNum: cs.caseNum } : null;
   }
 
   if (opts.editable) {
@@ -1083,21 +1091,21 @@ export function createLibraryScene(container, options) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       materializeAll();
-      const row = rowFor(g.shelfId);
+      const col = colFor(g.shelfId);
       drag = {
         mode: g.mode,
         shelfId: g.shelfId,
         caseIdx: g.caseIdx,
         start: g.pt,
         moved: false,
-        orig: JSON.parse(JSON.stringify(row.shelf.layout)),
+        orig: JSON.parse(JSON.stringify(col.shelf.layout)),
       };
       controls.enabled = false;
       el.setPointerCapture(ev.pointerId);
-      selection = { shelfId: g.shelfId, caseIdx: g.mode === "shelf" || g.mode === "height" ? null : g.caseIdx };
+      selection = { shelfId: g.shelfId, caseIdx: g.caseIdx };
       const fx = selectionFx();
       setActive(fx);
-      if (opts.onSelect) opts.onSelect({ shelfId: g.shelfId, caseNum: fx ? fx.caseNum : null, label: row.shelf.label });
+      if (opts.onSelect) opts.onSelect({ shelfId: g.shelfId, caseNum: fx ? fx.caseNum : null, label: col.shelf.label });
     }, { capture: true });
 
     el.addEventListener("pointermove", function (ev) {
@@ -1140,7 +1148,7 @@ export function createLibraryScene(container, options) {
       else if (ev.key === "ArrowUp") dy = step;
       else if (ev.key === "ArrowDown") dy = -step;
       else return;
-      if (selection.caseIdx != null && dy) return;
+      if (selection.caseIdx != null && dx) return; // a cubby only moves up and down
       ev.preventDefault();
       nudge(dx, dy);
     });

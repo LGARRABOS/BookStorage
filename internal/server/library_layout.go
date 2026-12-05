@@ -7,28 +7,28 @@ import (
 	"strconv"
 )
 
-// libraryShelfLayout is the free placement of one shelf inside its piece of furniture,
-// set by dragging rows and cubbies in the editor so the drawing matches the real bookcase.
-// Units are centimetres in the 3D scene frame: X runs left to right (0 = default centre),
-// Y is the height of the board the books stand on, H the inner height of the row.
-// Each cubby has its own absolute X (left inner edge) and width.
+// libraryShelfLayout is the free placement of one shelf (a column of cubbies) inside its
+// piece of furniture, set by dragging columns and cubbies in the editor so the drawing
+// matches the real bookcase. Units are centimetres in the 3D scene frame: X is the left
+// inner edge of the column (0 = default centre), W its inner width. Each cubby, top first,
+// has its own Y (height of the board the books stand on) and inner height H.
 type libraryShelfLayout struct {
-	Y     float64             `json:"y"`
-	H     float64             `json:"h"`
+	X     float64             `json:"x"`
+	W     float64             `json:"w"`
 	Cases []libraryCaseLayout `json:"cases"`
 }
 
 type libraryCaseLayout struct {
-	X float64 `json:"x"`
-	W float64 `json:"w"`
+	Y float64 `json:"y"`
+	H float64 `json:"h"`
 }
 
 const (
 	libraryLayoutMaxCoord = 2000.0 // 20 m: far larger than any real piece of furniture
-	libraryLayoutMinRowH  = 8.0
-	libraryLayoutMaxRowH  = 200.0
-	libraryLayoutMinCaseW = 4.0
-	libraryLayoutMaxCaseW = 400.0
+	libraryLayoutMinCaseH = 4.0
+	libraryLayoutMaxCaseH = 200.0
+	libraryLayoutMinColW  = 4.0
+	libraryLayoutMaxColW  = 400.0
 )
 
 func clampLayoutValue(v, lo, hi float64) float64 {
@@ -45,16 +45,16 @@ func sanitizeShelfLayout(l *libraryShelfLayout, caseCount int) *libraryShelfLayo
 		return nil
 	}
 	out := &libraryShelfLayout{
-		Y: clampLayoutValue(l.Y, 0, libraryLayoutMaxCoord),
-		H: clampLayoutValue(l.H, libraryLayoutMinRowH, libraryLayoutMaxRowH),
+		X: clampLayoutValue(l.X, -libraryLayoutMaxCoord, libraryLayoutMaxCoord),
+		W: clampLayoutValue(l.W, libraryLayoutMinColW, libraryLayoutMaxColW),
 	}
 	if caseCount > 0 && len(l.Cases) != caseCount {
 		return nil
 	}
 	for _, c := range l.Cases {
 		out.Cases = append(out.Cases, libraryCaseLayout{
-			X: clampLayoutValue(c.X, -libraryLayoutMaxCoord, libraryLayoutMaxCoord),
-			W: clampLayoutValue(c.W, libraryLayoutMinCaseW, libraryLayoutMaxCaseW),
+			Y: clampLayoutValue(c.Y, 0, libraryLayoutMaxCoord),
+			H: clampLayoutValue(c.H, libraryLayoutMinCaseH, libraryLayoutMaxCaseH),
 		})
 	}
 	return out

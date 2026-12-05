@@ -9,7 +9,7 @@
     <title>{{ if .IsNew }}{{ t .T "library.furniture.new" }}{{ else }}{{ t .T "library.furniture.edit" }}{{ end }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=22">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=23">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -88,7 +88,7 @@
                     <div class="library-add-shelf library-add-shelf--easy">
                         <p class="library-edit-next">{{ t .T "library.edit.next_shelf" }} <strong id="library-next-label">B</strong></p>
                         <label class="library-cases-label">{{ t .T "library.shelves.cases" }}
-                            <input type="number" id="library-new-cases" min="1" max="50" value="10">
+                            <input type="number" id="library-new-cases" min="1" max="50" value="5">
                         </label>
                         <label class="library-cases-label" title="{{ t .T "library.shelves.books_hint" }}">{{ t .T "library.shelves.books_per_case" }}
                             <input type="number" id="library-new-books" min="2" max="120" value="8">
@@ -136,7 +136,7 @@
     <script src="/static/js/appearance.js"></script>
     {{ end }}
     {{ if not .IsNew }}
-    <script src="/static/js/library-edit.js?v=8"></script>
+    <script src="/static/js/library-edit.js?v=9"></script>
     <script nonce="{{ .CSPNonce }}">
     (function () {
         var form = document.getElementById('library-delete-furniture-form');
