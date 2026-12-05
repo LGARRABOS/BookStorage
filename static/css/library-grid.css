@@ -1602,7 +1602,7 @@ body.library-iso-body .library-iso-header-actions .btn-secondary:hover {
   cursor: pointer;
 }
 
-.library-scan-book input {
+.library-scan-book label > input {
   margin-top: 0.2rem;
   accent-color: var(--lib-accent-strong);
   width: 1rem;
@@ -2330,4 +2330,238 @@ body.library-iso-body .page-body.mobile-page:has(.library-scan-page) {
 .page-body.mobile-page .library-scan-page input,
 .page-body.mobile-page .library-scan-page select {
   font-size: 16px;
+}
+
+/* ---------- Photo scan review: spines not identified ---------- */
+/* The list must stay visible even when notes and destination fill the panel. */
+.library-scan-panel {
+  overflow-y: auto;
+}
+.library-scan-list {
+  flex: 1 0 auto;
+  min-height: min(18rem, 45vh);
+  max-height: 60vh;
+}
+.library-scan-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0 0 0.5rem;
+  background: var(--lib-panel-bg, #111827);
+}
+.library-scan-filter button {
+  flex: 1;
+  padding: 0.45rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #64748b;
+  background: transparent;
+  color: var(--lib-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.library-scan-filter button.is-active {
+  border-color: var(--lib-accent-strong);
+  background: rgba(99, 102, 241, 0.18);
+  color: var(--lib-text);
+}
+.library-scan-filter button[data-filter="check"]:not(.is-active) {
+  border-color: rgba(252, 165, 165, 0.6);
+  color: #fca5a5;
+}
+.library-scan-case-head[data-case] {
+  cursor: pointer;
+}
+.library-scan-book-text .library-scan-pos {
+  color: #c4b5fd;
+}
+.library-scan-identify {
+  margin: 0.35rem 0 0 1.6rem;
+}
+.library-scan-manual {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0.2rem 1.6rem;
+}
+.library-scan-manual input[name="title"] {
+  grid-column: 1 / -1;
+}
+.library-scan-manual input,
+.library-scan-manual select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #64748b;
+  background: #0b1220;
+  color: #f8fafc;
+}
+.library-scan-manual-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.page-body.mobile-page .library-scan-list {
+  min-height: 0;
+  max-height: none;
+}
+.page-body.mobile-page .library-scan-panel {
+  overflow: visible;
+}
+.page-body.mobile-page .library-scan-manual,
+.page-body.mobile-page .library-scan-identify {
+  margin-left: 0;
+}
+
+/* ---------- Photo scan review: the photos themselves ---------- */
+.library-scan-photostrip {
+  margin-top: 0.75rem;
+}
+.library-scan-photostrip-title {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--lib-muted);
+  font-size: 0.82rem;
+}
+.library-scan-photostrip ul {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0 0.25rem;
+  list-style: none;
+  overflow-x: auto;
+}
+.library-scan-photostrip button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 1px solid #64748b;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #0b1220;
+  cursor: zoom-in;
+}
+.library-scan-photostrip img {
+  display: block;
+  height: 5.5rem;
+  width: auto;
+  max-width: 9rem;
+  object-fit: cover;
+}
+.library-scan-photostrip button span {
+  position: absolute;
+  left: 0.3rem;
+  bottom: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 0.75rem;
+}
+.library-scan-photo-link {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #64748b;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lib-text);
+  font-size: 0.72rem;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.library-scan-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: rgba(2, 6, 23, 0.94);
+}
+.library-scan-lightbox-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.75rem 0.5rem;
+  color: #f8fafc;
+}
+.library-scan-lightbox-bar span {
+  flex: 1;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.library-scan-lightbox-bar button {
+  min-width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid #64748b;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.library-scan-lightbox-caption {
+  margin: 0 0.75rem 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-md);
+  background: rgba(99, 102, 241, 0.2);
+  color: #e0e7ff;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.library-scan-lightbox-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 0 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.library-scan-lightbox-body img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.library-scan-lightbox-body.is-zoomed {
+  display: block;
+}
+.library-scan-lightbox-body.is-zoomed img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+body.library-scan-lightbox-open {
+  overflow: hidden;
+}
+.library-scan-photo-link.is-danger {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fca5a5;
+}
+.library-scan-row h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.library-scan-row.is-removed h3 {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.library-scan-removed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(248, 113, 113, 0.5);
+  color: var(--lib-muted);
+  font-size: 0.85rem;
 }

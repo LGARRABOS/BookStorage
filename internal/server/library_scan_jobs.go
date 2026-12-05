@@ -193,6 +193,7 @@ func (a *App) failScanJob(id, msg string) {
 func (a *App) markScanJobApplied(userID int, id string, furnID int64) {
 	_, _ = a.DB.Exec(`UPDATE library_scan_jobs SET state = ?, furniture_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND state = ?`,
 		scanStateApplied, furnID, id, userID, scanStateReady)
+	_, _ = a.DB.Exec(`DELETE FROM library_scan_photos WHERE job_id = ? AND job_id IN (SELECT id FROM library_scan_jobs WHERE user_id = ?)`, id, userID)
 }
 
 // ---------- worker ----------
@@ -293,7 +294,8 @@ func (a *App) processScanJob(id string) {
 		}
 		b, _ := json.Marshal(scan)
 		_, _ = a.DB.Exec(`UPDATE library_scan_jobs SET scan_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, string(b), id)
-		_, _ = a.DB.Exec(`DELETE FROM library_scan_photos WHERE job_id = ?`, id)
+		// The photos are kept until the scan is saved or dismissed: the review shows them next
+		// to what was recognised (old scans are purged after scanJobRetention).
 	}
 
 	// 2. Match against the collection, 3. look up the rest, 4. last-resort identification.
@@ -450,9 +452,38 @@ func (a *App) HandleAPILibraryScanJob(w http.ResponseWriter, r *http.Request) {
 		writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
 		return
 	}
+	var photos int
+	_ = a.DB.QueryRow(`SELECT COUNT(*) FROM library_scan_photos WHERE job_id = ?`, job.ID).Scan(&photos)
 	// Current bookcases: the review proposes "continue after what is shelved" from fresh
 	// occupancy, not from the page loaded before the analysis (another tab may have placed books).
-	writeScanJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job, "furniture": a.scanFurnitureOptions(userID)})
+	writeScanJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job, "furniture": a.scanFurnitureOptions(userID), "photos": photos})
+}
+
+// HandleAPILibraryScanPhoto serves one photo of the user's scan (review: compare with the result).
+func (a *App) HandleAPILibraryScanPhoto(w http.ResponseWriter, r *http.Request) {
+	userID, _ := a.currentUserID(r)
+	job, err := a.getScanJob(userID, r.PathValue("id"), false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var mediaType string
+	var data []byte
+	if err := a.DB.QueryRow(`SELECT media_type, data FROM library_scan_photos WHERE job_id = ? AND idx = ?`,
+		job.ID, atoiDefault(r.PathValue("idx"), -1)).Scan(&mediaType, &data); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch mediaType {
+	case "image/jpeg", "image/png", "image/webp":
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mediaType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	_, _ = w.Write(data)
 }
 
 // HandleAPILibraryScanJobAction handles POST .../{id}/dismiss and .../{id}/retry.

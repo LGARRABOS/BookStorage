@@ -9,7 +9,7 @@
     <title>{{ t .T "library.scan.title" }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=18">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=21">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -94,6 +94,7 @@
                         </div>
                         <div class="library-iso-stage" id="scan-stage"></div>
                     </div>
+                    <div class="library-scan-photostrip" id="scan-photostrip" hidden></div>
                 </div>
                 <aside class="library-iso-panel library-scan-panel">
                     <header class="library-scan-panel-head">
@@ -144,6 +145,16 @@
                     </footer>
                 </aside>
             </section>
+            <div class="library-scan-lightbox" id="scan-lightbox" hidden role="dialog" aria-modal="true">
+                <div class="library-scan-lightbox-bar">
+                    <button type="button" data-lb="prev" aria-label="‹">‹</button>
+                    <span id="scan-lightbox-title"></span>
+                    <button type="button" data-lb="next" aria-label="›">›</button>
+                    <button type="button" data-lb="close" aria-label="{{ t .T "common.close" }}">✕</button>
+                </div>
+                <p class="library-scan-lightbox-caption" id="scan-lightbox-caption" hidden></p>
+                <div class="library-scan-lightbox-body" id="scan-lightbox-body"><img id="scan-lightbox-img" alt=""></div>
+            </div>
             {{ end }}
         </div>
     </main>
@@ -155,7 +166,7 @@
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
-    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=6"></script>{{ end }}
+    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=9"></script>{{ end }}
 </body>
 </html>
 {{ end }}

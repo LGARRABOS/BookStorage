@@ -260,6 +260,7 @@ func main() {
 	mux.HandleFunc("GET /api/library/scan/jobs", app.RequireLogin(app.HandleAPILibraryScanJobs))
 	mux.HandleFunc("GET /api/library/scan/jobs/{id}", app.RequireLogin(app.HandleAPILibraryScanJob))
 	mux.HandleFunc("POST /api/library/scan/jobs/{id}/{action}", app.RequireLogin(app.HandleAPILibraryScanJobAction))
+	mux.HandleFunc("GET /api/library/scan/jobs/{id}/photos/{idx}", app.RequireLogin(app.HandleAPILibraryScanPhoto))
 	mux.HandleFunc("/admin/accounts", app.RequireAdmin(app.MobileRedirectToMangaDashboard(app.HandleAdminAccounts)))
 	mux.HandleFunc("/admin/database", app.RequireAdmin(app.RequireWebOnly(app.HandleAdminDatabase)))
 	mux.HandleFunc("/admin/migrate-postgres", app.RequireAdmin(app.RequireSuperadmin(app.RequireWebOnly(app.HandleAdminMigratePostgres))))

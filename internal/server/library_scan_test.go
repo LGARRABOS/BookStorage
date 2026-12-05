@@ -246,8 +246,30 @@ func TestLibraryScanJobFlow(t *testing.T) {
 	}
 	var photos int
 	_ = db.QueryRow(`SELECT COUNT(*) FROM library_scan_photos WHERE job_id = ?`, job.ID).Scan(&photos)
-	if photos != 0 {
-		t.Fatalf("photos should be deleted once read, got %d", photos)
+	if photos != 1 {
+		t.Fatalf("photos should be kept for the review, got %d", photos)
+	}
+	// The review can show the photo to its owner only.
+	getPhoto := func(sess string) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/library/scan/jobs/"+job.ID+"/photos/0", nil)
+		req.SetPathValue("id", job.ID)
+		req.SetPathValue("idx", "0")
+		req.AddCookie(&http.Cookie{Name: "session", Value: sess})
+		rec := httptest.NewRecorder()
+		app.HandleAPILibraryScanPhoto(rec, req)
+		if rec.Code == http.StatusOK && rec.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("photo content type=%q", rec.Header().Get("Content-Type"))
+		}
+		return rec.Code
+	}
+	if code := getPhoto(session); code != http.StatusOK {
+		t.Fatalf("owner photo status=%d", code)
+	}
+	if _, err := db.Exec(`INSERT INTO users (id, username, password, validated) VALUES (2, 'other', 'x', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if code := getPhoto(mustCreateSession(t, app, 2)); code != http.StatusNotFound {
+		t.Fatalf("photo served to another user: status=%d", code)
 	}
 	// Another user cannot read it.
 	if _, err := app.getScanJob(2, job.ID, false); err == nil {
@@ -277,6 +299,10 @@ func TestLibraryScanJobFlow(t *testing.T) {
 	job, _ = app.getScanJob(1, job.ID, false)
 	if job.State != scanStateApplied || job.FurnitureID == 0 {
 		t.Fatalf("job after apply=%+v", job)
+	}
+	_ = db.QueryRow(`SELECT COUNT(*) FROM library_scan_photos WHERE job_id = ?`, job.ID).Scan(&photos)
+	if photos != 0 {
+		t.Fatalf("photos should be deleted once the scan is saved, got %d", photos)
 	}
 }
 

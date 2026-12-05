@@ -63,6 +63,16 @@
   var result = null;
   var scene3d = null;
   var activeCase = null;
+  var filterCheck = false; // review: show only the spines that were not identified
+  var editing = null; // "r-c-b" of the spine being identified by hand
+  var photoCount = 0; // photos of the scan under review still on the server
+  var lbIndex = 0;
+  var photoStrip = el("scan-photostrip");
+  var lightbox = el("scan-lightbox");
+  var lbImg = el("scan-lightbox-img");
+  var lbBody = el("scan-lightbox-body");
+  var lbTitle = el("scan-lightbox-title");
+  var lbCaption = el("scan-lightbox-caption");
   var pollTimer = null;
   var uploadPreset = PRESET && PRESET.furniture_id ? PRESET : null;
 
@@ -455,12 +465,16 @@
       .then(function (data) {
         if (!data || !data.ok || !data.job || data.job.state !== "ready" || !data.job.result) throw data;
         job = data.job;
+        filterCheck = false;
+        editing = null;
+        photoCount = +data.photos || 0;
         if (Array.isArray(data.furniture)) FURNITURE = data.furniture;
         result = prepare(job.result);
         activeCase = null;
         initDestination(job.target);
         show("review");
         renderReview();
+        renderPhotos();
         refreshJobs();
         stepReview.scrollIntoView({ behavior: "smooth", block: "start" });
       })
@@ -470,6 +484,8 @@
   }
 
   function closeReview() {
+    closePhoto();
+    photoCount = 0;
     job = null;
     result = null;
     show("upload");
@@ -479,6 +495,7 @@
   function counts() {
     var c = { place: 0, add: 0 };
     result.rows.forEach(function (row) {
+      if (row.removed) return;
       row.cases.forEach(function (cs) {
         cs.books.forEach(function (b) {
           if (!b.include || !selectable(b)) return;
@@ -518,11 +535,15 @@
       var idx = baseLabels.indexOf(dest.row);
       rowOffset = idx >= 0 ? idx : baseLabels.length;
     }
+    var anyRemoved = result.rows.some(function (r) { return r.removed; });
+    var vi = -1; // index among the shelves kept (a removed shelf leaves no gap)
     result.rows.forEach(function (row, ri) {
+      if (row.removed) return;
+      vi++;
       var maxBooks = 8;
       row.cases.forEach(function (cs) { maxBooks = Math.max(maxBooks, cs.books.length); });
-      var label = dest ? baseLabels[rowOffset + ri] || String.fromCharCode(65 + Math.min(25, rowOffset + ri)) : row.label;
-      shelves.push({ id: ri + 1, label: label, case_count: caseOffset + row.cases.length, books_per_case: Math.min(120, maxBooks), sort_order: ri });
+      var label = dest ? baseLabels[rowOffset + vi] || String.fromCharCode(65 + Math.min(25, rowOffset + vi)) : anyRemoved ? String.fromCharCode(65 + Math.min(25, vi)) : row.label;
+      shelves.push({ id: ri + 1, label: label, case_count: caseOffset + row.cases.length, books_per_case: Math.min(120, maxBooks), sort_order: vi });
       row.cases.forEach(function (cs, ci) {
         var pos = 0;
         cs.books.forEach(function (b) {
@@ -545,7 +566,26 @@
     scene3d.update(d.shelves, d.placements, activeCase);
   }
 
+  // Spines that end up neither placed nor added: unknown, number unreadable, duplicate.
+  function needsCheck(b) {
+    return !selectable(b);
+  }
+
+  function countCheck() {
+    var n = 0;
+    result.rows.forEach(function (row) {
+      if (row.removed) return;
+      row.cases.forEach(function (cs) {
+        cs.books.forEach(function (b) {
+          if (needsCheck(b)) n++;
+        });
+      });
+    });
+    return n;
+  }
+
   function statusLabel(b) {
+    if (b.status === "unknown" && !b.read_title && !b.spine_text) return t("status_unknown_blank");
     if (b.status === "matched" && b.match && b.match.placed_at) return t("placed_at", { p: b.match.placed_at });
     if (b.status === "add" && b.add) return t("status_add_" + (b.add.origin || "collection"));
     return t("status_" + b.status);
@@ -561,16 +601,47 @@
     notesEl.textContent = notes.join(" ");
     notesEl.hidden = !notes.length;
     var html = "";
+    var nCheck = countCheck();
+    if (!nCheck) filterCheck = false;
+    if (nCheck) {
+      html +=
+        '<div class="library-scan-filter" role="group">' +
+        '<button type="button" data-filter="all" class="' + (filterCheck ? "" : "is-active") + '">' + esc(t("filter_all", { n: s.read || 0 })) + "</button>" +
+        '<button type="button" data-filter="check" class="' + (filterCheck ? "is-active" : "") + '">' + esc(t("filter_check", { n: nCheck })) + "</button></div>";
+    }
     result.rows.forEach(function (row, ri) {
-      html += '<section class="library-scan-row"><h3>' + esc(t("shelf", { l: row.label })) + "</h3>";
-      row.cases.forEach(function (cs, ci) {
+      var rowCheck = 0;
+      row.cases.forEach(function (cs) {
+        cs.books.forEach(function (b) {
+          if (needsCheck(b)) rowCheck++;
+        });
+      });
+      var ph = photoForRow(ri);
+      if (row.removed) {
+        if (filterCheck) return;
         html +=
-          '<div class="library-scan-case" id="scan-case-' + ri + "-" + ci + '"><div class="library-scan-case-head"><span class="library-code">' +
+          '<section class="library-scan-row is-removed"><h3>' + esc(t("shelf", { l: row.label })) + "</h3>" +
+          '<p class="library-scan-removed">' + esc(t("row_removed", { n: row.cases.reduce(function (n, cs) { return n + cs.books.length; }, 0) })) +
+          ' <button type="button" class="btn btn-secondary btn-sm" data-row-restore="' + ri + '">' + esc(t("row_restore")) + "</button></p></section>";
+        return;
+      }
+      if (filterCheck && !rowCheck) return;
+      html +=
+        '<section class="library-scan-row"><h3>' + esc(t("shelf", { l: row.label })) +
+        (ph >= 0 ? ' <button type="button" class="library-scan-photo-link" data-photo="' + ph + '">' + esc(t("photo_n", { n: ph + 1 })) + "</button>" : "") +
+        ' <button type="button" class="library-scan-photo-link is-danger" data-row-remove="' + ri + '" title="' + esc(t("row_remove_hint")) + '">' +
+        esc(t("row_remove")) + "</button></h3>";
+      row.cases.forEach(function (cs, ci) {
+        if (filterCheck && !cs.books.some(needsCheck)) return;
+        html +=
+          '<div class="library-scan-case" id="scan-case-' + ri + "-" + ci + '"><div class="library-scan-case-head" data-case="' + ri + "-" + ci + '" title="' + esc(t("show_in_3d")) + '"><span class="library-code">' +
           esc(row.label + (ci + 1)) + "</span><span>" +
           (cs.books.length ? esc(t("books_count", { n: cs.books.length })) : esc(t("empty_case"))) + "</span></div>";
         if (cs.books.length) html += "<ul>";
         cs.books.forEach(function (b, bi) {
+          if (filterCheck && !needsCheck(b)) return;
           var id = "scan-b-" + ri + "-" + ci + "-" + bi;
+          var key = ri + "-" + ci + "-" + bi;
           var ok = selectable(b);
           var bt = bookTitle(b);
           var main = bt
@@ -594,7 +665,17 @@
             (b.add && (b.add.origin === "ai" || b.add.origin === "read") ? " is-ai" : "") +
             '"><label for="' + id + '"><input type="checkbox" id="' + id + '" data-r="' + ri + '" data-c="' + ci + '" data-b="' + bi + '"' +
             (b.include ? " checked" : "") + (ok ? "" : " disabled") + ">" + thumb +
-            '<span class="library-scan-book-text"><strong>' + esc(main) + "</strong><small>" + sub + "</small></span></label></li>";
+            '<span class="library-scan-book-text"><strong>' + esc(main) + "</strong><small>" + sub + "</small>" +
+            (needsCheck(b) || b.manual
+              ? '<small class="library-scan-pos">' + esc(t("position", { r: row.label, c: ci + 1, n: bi + 1, t: cs.books.length })) + "</small>"
+              : "") +
+            "</span></label>" +
+            (needsCheck(b) || b.manual ? manualForm(b, key) : "") +
+            (needsCheck(b) && photoCount
+              ? '<button type="button" class="btn btn-secondary btn-sm library-scan-identify" data-photo="' + Math.max(0, ph) + '" data-caption="' +
+                esc(t("position", { r: row.label, c: ci + 1, n: bi + 1, t: cs.books.length })) + '">' + esc(t("see_photo")) + "</button>"
+              : "") +
+            "</li>";
         });
         if (cs.books.length) html += "</ul>";
         html += "</div>";
@@ -602,6 +683,79 @@
       html += "</section>";
     });
     listEl.innerHTML = html;
+    listEl.querySelectorAll("[data-filter]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        filterCheck = btn.getAttribute("data-filter") === "check";
+        renderReview();
+        listEl.scrollTop = 0;
+      });
+    });
+    listEl.querySelectorAll("[data-row-remove], [data-row-restore]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var remove = btn.hasAttribute("data-row-remove");
+        var ri = +btn.getAttribute(remove ? "data-row-remove" : "data-row-restore");
+        result.rows[ri].removed = remove;
+        activeCase = null;
+        renderReview();
+        updateDestHint();
+        updateScene();
+      });
+    });
+    listEl.querySelectorAll("[data-photo]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openPhoto(+btn.getAttribute("data-photo"), btn.getAttribute("data-caption") || "");
+      });
+    });
+    listEl.querySelectorAll("[data-case]").forEach(function (head) {
+      head.addEventListener("click", function () {
+        var p = head.getAttribute("data-case").split("-");
+        var dest = destination();
+        activeCase = { shelfId: +p[0] + 1, caseNum: +p[1] + 1 + (dest ? dest.case - 1 : 0) };
+        if (scene3d) scene3d.setActive(activeCase);
+        listEl.querySelectorAll(".library-scan-case.is-active").forEach(function (n) { n.classList.remove("is-active"); });
+        head.parentNode.classList.add("is-active");
+      });
+    });
+    listEl.querySelectorAll("[data-identify]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        editing = btn.getAttribute("data-identify");
+        renderReview();
+        var f = listEl.querySelector('[data-manual="' + editing + '"] input[name=title]');
+        if (f) f.focus();
+      });
+    });
+    listEl.querySelectorAll("[data-manual]").forEach(function (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var p = form.getAttribute("data-manual").split("-");
+        var b = result.rows[+p[0]].cases[+p[1]].books[+p[2]];
+        var title = (form.elements.title.value || "").trim();
+        var vol = parseInt(form.elements.volume.value, 10);
+        if (!title || !(vol >= 1)) {
+          (title ? form.elements.volume : form.elements.title).focus();
+          return;
+        }
+        var kind = form.elements.kind.value === "bd" ? "bd" : "manga";
+        var wasCheck = needsCheck(b);
+        b.status = "add";
+        b.manual = true;
+        b.match = null;
+        b.add = { kind: kind, title: title, volume: vol, type: kind === "bd" ? "BD" : "Manga", source: "manual", origin: "manual" };
+        b.include = true;
+        if (wasCheck && result.stats) {
+          result.stats.to_add = (result.stats.to_add || 0) + 1;
+          result.stats.unknown = Math.max(0, (result.stats.unknown || 0) - 1);
+        }
+        editing = null;
+        renderReview();
+      });
+      form.querySelector("[data-cancel]").addEventListener("click", function () {
+        editing = null;
+        renderReview();
+      });
+    });
     listEl.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
       cb.addEventListener("change", function () {
         result.rows[+cb.getAttribute("data-r")].cases[+cb.getAttribute("data-c")].books[+cb.getAttribute("data-b")].include = cb.checked;
@@ -611,6 +765,98 @@
     });
     updateCreateLabel();
     ensureScene();
+  }
+
+  /* ---------- photos of the scan (compare with what was recognised) ---------- */
+
+  function photoURL(i) {
+    return "/api/library/scan/jobs/" + encodeURIComponent(job.id) + "/photos/" + i;
+  }
+
+  // One photo per shelf is the advice given: when the counts match, shelf i is photo i.
+  function photoForRow(ri) {
+    return photoCount && result && photoCount === result.rows.length ? ri : -1;
+  }
+
+  function renderPhotos() {
+    photoStrip.hidden = !photoCount;
+    if (!photoCount) {
+      photoStrip.innerHTML = "";
+      return;
+    }
+    var html = '<span class="library-scan-photostrip-title">' + esc(t("photos_title")) + "</span><ul>";
+    for (var i = 0; i < photoCount; i++) {
+      html += '<li><button type="button" data-strip="' + i + '" aria-label="' + esc(t("photo_n", { n: i + 1 })) + '"><img src="' + esc(photoURL(i)) +
+        '" alt="" loading="lazy"><span>' + (i + 1) + "</span></button></li>";
+    }
+    photoStrip.innerHTML = html + "</ul>";
+    photoStrip.querySelectorAll("[data-strip]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        openPhoto(+b.getAttribute("data-strip"), "");
+      });
+    });
+  }
+
+  function openPhoto(i, caption) {
+    if (!photoCount || !job) return;
+    lbIndex = (i + photoCount) % photoCount;
+    lbImg.src = photoURL(lbIndex);
+    lbTitle.textContent = t("photo_n", { n: lbIndex + 1 }) + " / " + photoCount;
+    if (caption !== undefined) {
+      lbCaption.textContent = caption || "";
+      lbCaption.hidden = !caption;
+    }
+    lbBody.classList.remove("is-zoomed");
+    lightbox.hidden = false;
+    document.body.classList.add("library-scan-lightbox-open");
+  }
+
+  function closePhoto() {
+    lightbox.hidden = true;
+    lbImg.removeAttribute("src");
+    document.body.classList.remove("library-scan-lightbox-open");
+  }
+
+  if (lightbox) {
+    lightbox.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-lb]");
+      if (b) {
+        var a = b.getAttribute("data-lb");
+        if (a === "close") closePhoto();
+        if (a === "prev") openPhoto(lbIndex - 1);
+        if (a === "next") openPhoto(lbIndex + 1);
+        return;
+      }
+      if (ev.target === lbImg) lbBody.classList.toggle("is-zoomed"); // tap: real size / fit
+      else if (ev.target === lightbox || ev.target === lbBody) closePhoto();
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (lightbox.hidden) return;
+      if (ev.key === "Escape") closePhoto();
+      if (ev.key === "ArrowLeft") openPhoto(lbIndex - 1);
+      if (ev.key === "ArrowRight") openPhoto(lbIndex + 1);
+    });
+  }
+
+  // Identify a spine by hand: series / title, volume number, manga or BD. It is then added
+  // to the collection and placed like the others.
+  function manualForm(b, key) {
+    if (editing !== key) {
+      return '<button type="button" class="btn btn-secondary btn-sm library-scan-identify" data-identify="' + key + '">' +
+        esc(t(b.manual ? "identify_edit" : "identify")) + "</button>";
+    }
+    var title = (b.add && b.add.title) || b.series || b.read_title || b.spine_text || "";
+    var vol = (b.add && b.add.volume) || b.read_volume || "";
+    var kind = (b.add && b.add.kind) || (b.kind === "bd" ? "bd" : "manga");
+    return (
+      '<form class="library-scan-manual" data-manual="' + key + '">' +
+      '<input name="title" maxlength="200" autocomplete="off" placeholder="' + esc(t("identify_title")) + '" value="' + esc(title) + '">' +
+      '<input name="volume" type="number" min="1" max="999" inputmode="numeric" placeholder="' + esc(t("identify_volume")) + '" value="' + esc(vol) + '">' +
+      '<select name="kind"><option value="manga"' + (kind === "manga" ? " selected" : "") + ">" + esc(t("identify_manga")) + "</option>" +
+      '<option value="bd"' + (kind === "bd" ? " selected" : "") + ">" + esc(t("identify_bd")) + "</option></select>" +
+      '<div class="library-scan-manual-actions"><button type="button" class="btn btn-secondary btn-sm" data-cancel>' + esc(t("identify_cancel")) + "</button>" +
+      '<button type="submit" class="btn btn-primary btn-sm">' + esc(t("identify_ok")) + "</button></div></form>"
+    );
   }
 
   function updateCreateLabel() {
@@ -638,9 +884,9 @@
       destHint.textContent = "";
       return;
     }
-    var rows = result.rows.length;
+    var rows = result.rows.filter(function (r) { return !r.removed; }).length;
     var cases = 0;
-    result.rows.forEach(function (r) { cases = Math.max(cases, r.cases.length); });
+    result.rows.forEach(function (r) { if (!r.removed) cases = Math.max(cases, r.cases.length); });
     var n = nextSpot(furnitureById(dest.furniture_id));
     var atNext = n.row === dest.row && n.case === dest.case;
     destHint.textContent =
@@ -716,7 +962,7 @@
             var ci = caseNum - 1 - (dest ? dest.case - 1 : 0);
             var target = el("scan-case-" + (shelfId - 1) + "-" + ci);
             if (target) {
-              listEl.querySelectorAll(".is-active").forEach(function (n) { n.classList.remove("is-active"); });
+              listEl.querySelectorAll(".library-scan-case.is-active").forEach(function (n) { n.classList.remove("is-active"); });
               target.classList.add("is-active");
               target.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
@@ -747,12 +993,16 @@
       nameInput.focus();
       return;
     }
+    if (!result.rows.some(function (r) { return !r.removed; })) {
+      showError(t("err_all_removed"));
+      return;
+    }
     var payload = {
       job_id: job.id,
       name: name,
       room: (roomInput.value || "").trim(),
       target: dest,
-      rows: result.rows.map(function (row) {
+      rows: result.rows.filter(function (row) { return !row.removed; }).map(function (row) {
         return {
           cases: row.cases.map(function (cs) {
             return {
