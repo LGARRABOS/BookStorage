@@ -125,7 +125,7 @@ func New(cfg Config) (Analyzer, error) {
 }
 
 // MaxImages is the maximum number of photos analysed in one request.
-const MaxImages = 6
+const MaxImages = 10
 
 // maxKnownTitles caps the collection hint sent with the prompt.
 const maxKnownTitles = 400

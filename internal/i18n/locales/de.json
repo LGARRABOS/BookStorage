@@ -1169,7 +1169,7 @@
   "library.scan.tip_front": "Straight on, well lit, no glare on the spines.",
   "library.scan.tip_rows": "Large bookcase: one photo per shelf (column of cubbies), left to right, reads better.",
   "library.scan.tip_collection": "Volumes missing from your collection are looked up on AniList, MangaDex and Open Library, then added at the same time.",
-  "library.scan.tip_max": "Up to 6 photos",
+  "library.scan.tip_max": "Up to 10 photos",
   "library.scan.remove_photo": "Remove photo",
   "library.scan.analyze": "Analyze",
   "library.scan.provider_anthropic": "Analyzed by Claude (Anthropic): photos are sent to Anthropic.",

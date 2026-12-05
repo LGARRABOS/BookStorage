@@ -31,7 +31,7 @@ const (
 	pathAPILibraryScanApply = "/api/library/scan/apply"
 
 	scanMaxPhotoBytes = 15 << 20
-	scanMaxFormBytes  = 60 << 20
+	scanMaxFormBytes  = 100 << 20
 	scanSeriesMinSim  = 0.72
 )
 

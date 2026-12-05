@@ -25,7 +25,7 @@
     return s;
   }
 
-  var MAX_PHOTOS = parseInt(root.getAttribute("data-max-photos"), 10) || 6;
+  var MAX_PHOTOS = parseInt(root.getAttribute("data-max-photos"), 10) || 10;
   var MAX_EDGE = 1600;
   var HDR = { "X-Requested-With": "XMLHttpRequest" };
 

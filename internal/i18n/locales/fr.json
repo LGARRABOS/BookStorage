@@ -1291,7 +1291,7 @@
   "library.scan.tip_front": "De face, bien éclairé, sans reflet sur les tranches.",
   "library.scan.tip_rows": "Grand meuble : une photo par étagère (colonne de cases), de gauche à droite, donne une meilleure lecture.",
   "library.scan.tip_collection": "Les tomes absents de ta collection sont cherchés sur AniList, MangaDex et Open Library, puis ajoutés en même temps.",
-  "library.scan.tip_max": "Jusqu'à 6 photos",
+  "library.scan.tip_max": "Jusqu'à 10 photos",
   "library.scan.remove_photo": "Retirer la photo",
   "library.scan.analyze": "Analyser",
   "library.scan.provider_anthropic": "Analyse par Claude (Anthropic) : les photos sont envoyées à Anthropic.",
