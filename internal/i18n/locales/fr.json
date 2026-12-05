@@ -1304,6 +1304,8 @@
   "library.scan.status_volume_unknown": "Série reconnue, numéro illisible",
   "library.scan.status_not_owned": "Ce tome n'est pas dans ta collection",
   "library.scan.status_unknown": "Lu, mais introuvable dans AniList, MangaDex, Open Library et par l'IA",
+  "library.scan.case_remove": "🗑 Retirer cette case",
+  "library.scan.case_removed": "Case retirée : ses {n} tranche(s) ne seront ni ajoutées ni rangées, les cases à sa droite se décalent.",
   "library.scan.row_remove": "🗑 Retirer cette étagère",
   "library.scan.row_remove_hint": "Étagère en trop (photo mal cadrée, déjà sur une autre photo) : rien n'en sera ajouté ni rangé",
   "library.scan.row_removed": "Étagère retirée : ses {n} tranche(s) ne seront ni ajoutées ni rangées.",

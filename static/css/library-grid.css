@@ -2565,3 +2565,12 @@ body.library-scan-lightbox-open {
   color: var(--lib-muted);
   font-size: 0.85rem;
 }
+.library-scan-case-head .library-scan-case-remove {
+  margin-left: auto;
+}
+.library-scan-case.is-removed {
+  opacity: 0.85;
+}
+.library-scan-case.is-removed .library-scan-removed {
+  margin: 0.4rem 0 0;
+}

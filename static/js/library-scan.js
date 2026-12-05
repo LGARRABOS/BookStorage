@@ -497,6 +497,7 @@
     result.rows.forEach(function (row) {
       if (row.removed) return;
       row.cases.forEach(function (cs) {
+        if (cs.removed) return;
         cs.books.forEach(function (b) {
           if (!b.include || !selectable(b)) return;
           if (b.status === "add") c.add++;
@@ -521,6 +522,27 @@
     return null;
   }
 
+  // Shelves / cubbies removed in the review (badly framed photo, already on another photo)
+  // are left out: the following ones move up / left, as they will be saved.
+  function rowKept(row) {
+    return !row.removed && row.cases.some(function (cs) { return !cs.removed; });
+  }
+
+  function caseSlot(row, ci) {
+    var n = 0;
+    for (var i = 0; i < ci; i++) if (!row.cases[i].removed) n++;
+    return n;
+  }
+
+  function caseFromSlot(row, slot) {
+    for (var i = 0, n = 0; i < row.cases.length; i++) {
+      if (row.cases[i].removed) continue;
+      if (n === slot) return i;
+      n++;
+    }
+    return -1;
+  }
+
   function sceneData() {
     var shelves = [];
     var placements = [];
@@ -535,24 +557,31 @@
       var idx = baseLabels.indexOf(dest.row);
       rowOffset = idx >= 0 ? idx : baseLabels.length;
     }
-    var anyRemoved = result.rows.some(function (r) { return r.removed; });
+    var anyRemoved = result.rows.some(function (r) { return !rowKept(r); });
     var vi = -1; // index among the shelves kept (a removed shelf leaves no gap)
     result.rows.forEach(function (row, ri) {
-      if (row.removed) return;
+      if (!rowKept(row)) return;
       vi++;
       var maxBooks = 8;
-      row.cases.forEach(function (cs) { maxBooks = Math.max(maxBooks, cs.books.length); });
+      var kept = 0;
+      row.cases.forEach(function (cs) {
+        if (cs.removed) return;
+        kept++;
+        maxBooks = Math.max(maxBooks, cs.books.length);
+      });
       var label = dest ? baseLabels[rowOffset + vi] || String.fromCharCode(65 + Math.min(25, rowOffset + vi)) : anyRemoved ? String.fromCharCode(65 + Math.min(25, vi)) : row.label;
-      shelves.push({ id: ri + 1, label: label, case_count: caseOffset + row.cases.length, books_per_case: Math.min(120, maxBooks), sort_order: vi });
+      shelves.push({ id: ri + 1, label: label, case_count: caseOffset + kept, books_per_case: Math.min(120, maxBooks), sort_order: vi });
       row.cases.forEach(function (cs, ci) {
+        if (cs.removed) return;
         var pos = 0;
+        var cn = caseOffset + caseSlot(row, ci) + 1;
         cs.books.forEach(function (b) {
           if (!b.include || !selectable(b)) return;
           var bt = bookTitle(b);
           pos++;
           placements.push({
-            id: pid++, shelf_id: ri + 1, case_num: caseOffset + ci + 1, position: pos,
-            media_kind: bt.kind, title: bt.title, volume: bt.volume, code: label + (caseOffset + ci + 1) + "-" + pos,
+            id: pid++, shelf_id: ri + 1, case_num: cn, position: pos,
+            media_kind: bt.kind, title: bt.title, volume: bt.volume, code: label + cn + "-" + pos,
           });
         });
       });
@@ -576,6 +605,7 @@
     result.rows.forEach(function (row) {
       if (row.removed) return;
       row.cases.forEach(function (cs) {
+        if (cs.removed) return;
         cs.books.forEach(function (b) {
           if (needsCheck(b)) n++;
         });
@@ -612,6 +642,7 @@
     result.rows.forEach(function (row, ri) {
       var rowCheck = 0;
       row.cases.forEach(function (cs) {
+        if (cs.removed) return;
         cs.books.forEach(function (b) {
           if (needsCheck(b)) rowCheck++;
         });
@@ -632,11 +663,21 @@
         ' <button type="button" class="library-scan-photo-link is-danger" data-row-remove="' + ri + '" title="' + esc(t("row_remove_hint")) + '">' +
         esc(t("row_remove")) + "</button></h3>";
       row.cases.forEach(function (cs, ci) {
+        if (cs.removed) {
+          if (filterCheck) return;
+          html +=
+            '<div class="library-scan-case is-removed"><div class="library-scan-case-head"><span class="library-code">' + esc(row.label + (ci + 1)) + "</span></div>" +
+            '<p class="library-scan-removed">' + esc(t("case_removed", { n: cs.books.length })) +
+            ' <button type="button" class="btn btn-secondary btn-sm" data-case-restore="' + ri + "-" + ci + '">' + esc(t("row_restore")) + "</button></p></div>";
+          return;
+        }
         if (filterCheck && !cs.books.some(needsCheck)) return;
         html +=
           '<div class="library-scan-case" id="scan-case-' + ri + "-" + ci + '"><div class="library-scan-case-head" data-case="' + ri + "-" + ci + '" title="' + esc(t("show_in_3d")) + '"><span class="library-code">' +
           esc(row.label + (ci + 1)) + "</span><span>" +
-          (cs.books.length ? esc(t("books_count", { n: cs.books.length })) : esc(t("empty_case"))) + "</span></div>";
+          (cs.books.length ? esc(t("books_count", { n: cs.books.length })) : esc(t("empty_case"))) + "</span>" +
+          '<button type="button" class="library-scan-photo-link is-danger library-scan-case-remove" data-case-remove="' + ri + "-" + ci + '" title="' + esc(t("row_remove_hint")) + '">' +
+          esc(t("case_remove")) + "</button></div>";
         if (cs.books.length) html += "<ul>";
         cs.books.forEach(function (b, bi) {
           if (filterCheck && !needsCheck(b)) return;
@@ -690,6 +731,18 @@
         listEl.scrollTop = 0;
       });
     });
+    listEl.querySelectorAll("[data-case-remove], [data-case-restore]").forEach(function (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var remove = btn.hasAttribute("data-case-remove");
+        var p = btn.getAttribute(remove ? "data-case-remove" : "data-case-restore").split("-");
+        result.rows[+p[0]].cases[+p[1]].removed = remove;
+        activeCase = null;
+        renderReview();
+        updateDestHint();
+        updateScene();
+      });
+    });
     listEl.querySelectorAll("[data-row-remove], [data-row-restore]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var remove = btn.hasAttribute("data-row-remove");
@@ -712,7 +765,7 @@
       head.addEventListener("click", function () {
         var p = head.getAttribute("data-case").split("-");
         var dest = destination();
-        activeCase = { shelfId: +p[0] + 1, caseNum: +p[1] + 1 + (dest ? dest.case - 1 : 0) };
+        activeCase = { shelfId: +p[0] + 1, caseNum: caseSlot(result.rows[+p[0]], +p[1]) + 1 + (dest ? dest.case - 1 : 0) };
         if (scene3d) scene3d.setActive(activeCase);
         listEl.querySelectorAll(".library-scan-case.is-active").forEach(function (n) { n.classList.remove("is-active"); });
         head.parentNode.classList.add("is-active");
@@ -884,9 +937,11 @@
       destHint.textContent = "";
       return;
     }
-    var rows = result.rows.filter(function (r) { return !r.removed; }).length;
+    var rows = result.rows.filter(rowKept).length;
     var cases = 0;
-    result.rows.forEach(function (r) { if (!r.removed) cases = Math.max(cases, r.cases.length); });
+    result.rows.forEach(function (r) {
+      if (rowKept(r)) cases = Math.max(cases, r.cases.filter(function (cs) { return !cs.removed; }).length);
+    });
     var n = nextSpot(furnitureById(dest.furniture_id));
     var atNext = n.row === dest.row && n.case === dest.case;
     destHint.textContent =
@@ -959,7 +1014,7 @@
             activeCase = { shelfId: shelfId, caseNum: caseNum };
             scene3d.setActive(activeCase);
             var dest = destination();
-            var ci = caseNum - 1 - (dest ? dest.case - 1 : 0);
+            var ci = caseFromSlot(result.rows[shelfId - 1], caseNum - 1 - (dest ? dest.case - 1 : 0));
             var target = el("scan-case-" + (shelfId - 1) + "-" + ci);
             if (target) {
               listEl.querySelectorAll(".library-scan-case.is-active").forEach(function (n) { n.classList.remove("is-active"); });
@@ -993,7 +1048,7 @@
       nameInput.focus();
       return;
     }
-    if (!result.rows.some(function (r) { return !r.removed; })) {
+    if (!result.rows.some(rowKept)) {
       showError(t("err_all_removed"));
       return;
     }
@@ -1002,9 +1057,9 @@
       name: name,
       room: (roomInput.value || "").trim(),
       target: dest,
-      rows: result.rows.filter(function (row) { return !row.removed; }).map(function (row) {
+      rows: result.rows.filter(rowKept).map(function (row) {
         return {
-          cases: row.cases.map(function (cs) {
+          cases: row.cases.filter(function (cs) { return !cs.removed; }).map(function (cs) {
             return {
               items: cs.books
                 .filter(function (b) { return b.include && selectable(b); })

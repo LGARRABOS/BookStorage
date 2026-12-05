@@ -1304,6 +1304,8 @@
   "library.scan.status_volume_unknown": "Series recognized, number unreadable",
   "library.scan.status_not_owned": "This volume is not in your collection",
   "library.scan.status_unknown": "Read, but not found on AniList, MangaDex, Open Library or by the AI",
+  "library.scan.case_remove": "🗑 Remove this cubby",
+  "library.scan.case_removed": "Cubby removed: its {n} spine(s) will be neither added nor placed; the cubbies on its right move left.",
   "library.scan.row_remove": "🗑 Remove this shelf",
   "library.scan.row_remove_hint": "A shelf that should not be there (badly framed photo, already on another photo): nothing from it will be added or placed",
   "library.scan.row_removed": "Shelf removed: its {n} spine(s) will be neither added nor placed.",
