@@ -2161,10 +2161,19 @@ body.library-iso-body .library-scan-page h1 {
   align-self: flex-start;
 }
 
-#library-arrange-toggle.is-active {
-  background: var(--lib-accent, #6366f1);
-  border-color: var(--lib-accent, #6366f1);
-  color: #fff;
+/* Explicit colours: the mobile theme otherwise paints these buttons dark on dark. */
+body.library-iso-body .library-arrange-bar .btn {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid #64748b !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+}
+
+body.library-iso-body #library-arrange-toggle.is-active {
+  background: #6366f1 !important;
+  border-color: #818cf8 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
 
 .library-arrange-tools {
