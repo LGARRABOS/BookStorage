@@ -450,7 +450,9 @@ func (a *App) HandleAPILibraryScanJob(w http.ResponseWriter, r *http.Request) {
 		writeScanJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "database"})
 		return
 	}
-	writeScanJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job})
+	// Current bookcases: the review proposes "continue after what is shelved" from fresh
+	// occupancy, not from the page loaded before the analysis (another tab may have placed books).
+	writeScanJSON(w, http.StatusOK, map[string]any{"ok": true, "job": job, "furniture": a.scanFurnitureOptions(userID)})
 }
 
 // HandleAPILibraryScanJobAction handles POST .../{id}/dismiss and .../{id}/retry.

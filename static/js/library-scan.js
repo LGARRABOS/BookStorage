@@ -455,6 +455,7 @@
       .then(function (data) {
         if (!data || !data.ok || !data.job || data.job.state !== "ready" || !data.job.result) throw data;
         job = data.job;
+        if (Array.isArray(data.furniture)) FURNITURE = data.furniture;
         result = prepare(job.result);
         activeCase = null;
         initDestination(job.target);
