@@ -376,6 +376,22 @@ func TestLibraryScanApply(t *testing.T) {
 		t.Fatalf("Blacksad 3 should be in C3, got %q", where)
 	}
 
+	// The scan page knows the last used cubby of each shelf, to propose "continue after".
+	var opt *scanFurnitureOption
+	opts := app.scanFurnitureOptions(1)
+	for i := range opts {
+		if float64(opts[i].ID) == kallax.(float64) {
+			opt = &opts[i]
+		}
+	}
+	if opt == nil || len(opt.Shelves) != 3 {
+		t.Fatalf("furniture options=%+v", opts)
+	}
+	// A1 holds Naruto 3 (A2 was only a duplicate), B1 was emptied by the move, B3 and C3 hold Blacksad.
+	if u := []int{opt.Shelves[0].UsedCases, opt.Shelves[1].UsedCases, opt.Shelves[2].UsedCases}; u[0] != 1 || u[1] != 3 || u[2] != 3 {
+		t.Fatalf("used cases=%v", u)
+	}
+
 	// A furniture of another user is refused.
 	b, _ := json.Marshal(map[string]any{"target": map[string]any{"furniture_id": 9999, "row": "A", "case": 1}, "rows": []any{map[string]any{"cases": []any{map[string]any{"items": []any{item(1, true)}}}}}})
 	req := httptest.NewRequest(http.MethodPost, pathAPILibraryScanApply, bytes.NewReader(b))

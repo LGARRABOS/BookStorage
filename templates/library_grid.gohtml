@@ -44,6 +44,7 @@
                         </div>
                     </div>
                     <div class="library-iso-header-actions">
+                        {{ if .ScanEnabled }}<a href="/library/scan?furniture={{ .Furniture.ID }}" class="btn btn-secondary">{{ t .T "library.scan.continue_furniture" }}</a>{{ end }}
                         <a href="/library/furniture/{{ .Furniture.ID }}/edit" class="btn btn-secondary">{{ t .T "library.furniture.edit" }}</a>
                         <a href="/library/" class="btn btn-secondary">← {{ t .T "common.back" }}</a>
                     </div>

@@ -53,6 +53,10 @@
 
             <!-- Step 1: photos -->
             <section class="form-card library-scan-upload" id="scan-step-upload">
+                <div class="form-group library-scan-upload-dest" id="scan-upload-dest-wrap" hidden>
+                    <label for="scan-upload-dest">{{ t .T "library.scan.upload_dest" }}</label>
+                    <select id="scan-upload-dest"></select>
+                </div>
                 <p class="library-scan-target" id="scan-upload-target" hidden></p>
                 <label class="library-scan-drop" for="scan-photos">
                     <input type="file" id="scan-photos" accept="image/*" multiple hidden>
@@ -130,6 +134,7 @@
                                 </div>
                             </div>
                             <p class="library-scan-hint" id="scan-dest-hint"></p>
+                            <button type="button" class="btn btn-secondary btn-sm" id="scan-dest-next" hidden>{{ t .T "library.scan.dest_next_btn" }}</button>
                         </div>
                     </fieldset>
 
@@ -150,7 +155,7 @@
     {{ else }}
     <script src="/static/js/appearance.js"></script>
     {{ end }}
-    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=4"></script>{{ end }}
+    {{ if .ScanEnabled }}<script src="/static/js/library-scan.js?v=5"></script>{{ end }}
 </body>
 </html>
 {{ end }}

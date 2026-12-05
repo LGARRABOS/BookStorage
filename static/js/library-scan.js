@@ -54,6 +54,9 @@
   var rowSelect = el("scan-row");
   var caseInput = el("scan-case");
   var destHint = el("scan-dest-hint");
+  var destNextBtn = el("scan-dest-next");
+  var uploadDestWrap = el("scan-upload-dest-wrap");
+  var uploadDest = el("scan-upload-dest");
 
   var photos = [];
   var job = null; // job under review
@@ -93,9 +96,29 @@
     return null;
   }
 
+  // Spot right after what is already shelved in the bookcase: last cubby used on the last
+  // shelf holding volumes, else the next shelf, else a new shelf below. Lets a big bookcase be
+  // filled in several scans without working out the position each time.
+  function nextSpot(f) {
+    var sh = (f && f.shelves) || [];
+    var last = -1;
+    sh.forEach(function (s, i) {
+      if (s.used_cases > 0) last = i;
+    });
+    if (last < 0) return { row: sh.length ? sh[0].label : "", case: 1 };
+    var s = sh[last];
+    if (s.used_cases < s.case_count) return { row: s.label, case: s.used_cases + 1 };
+    if (last + 1 < sh.length) return { row: sh[last + 1].label, case: 1 };
+    return { row: "", case: 1 };
+  }
+
   function targetLabel(tg) {
     var f = furnitureById(tg.furniture_id);
     if (!f) return "";
+    if (tg.auto) {
+      var n = nextSpot(f);
+      return t("target_line_next", { f: f.name, r: n.row || t("dest_new_row_short"), c: n.case });
+    }
     return t("target_line", { f: f.name, r: tg.row || t("dest_new_row_short"), c: tg.case || 1 });
   }
 
@@ -149,7 +172,11 @@
       if (j.state === "identifying") pct = 92;
       var actions = "";
       if (j.state === "ready") actions += '<button type="button" class="btn btn-primary" data-review="' + esc(j.id) + '">' + esc(t("review")) + "</button>";
-      if (j.state === "applied" && j.furniture_url) actions += '<a class="btn btn-secondary" href="' + esc(j.furniture_url) + '">' + esc(t("open_furniture")) + "</a>";
+      if (j.state === "applied" && j.furniture_url) {
+        actions += '<a class="btn btn-secondary" href="' + esc(j.furniture_url) + '">' + esc(t("open_furniture")) + "</a>";
+        if (furnitureById(j.furniture_id))
+          actions += '<button type="button" class="btn btn-secondary" data-continue="' + esc(j.furniture_id) + '">' + esc(t("continue_short")) + "</button>";
+      }
       if (j.state === "failed") actions += '<button type="button" class="btn btn-secondary" data-retry="' + esc(j.id) + '">' + esc(t("retry")) + "</button>";
       if (j.state === "ready")
         actions += '<button type="button" class="library-scan-job-x" data-retry="' + esc(j.id) + '" aria-label="' + esc(t("retry_lookup")) + '" title="' + esc(t("retry_lookup")) + '">↻</button>';
@@ -158,7 +185,7 @@
       html +=
         '<li class="library-scan-job is-' + esc(j.state) + (job && job.id === j.id ? " is-current" : "") + '">' +
         '<div class="library-scan-job-main"><strong>' + esc(t("job_title", { n: j.photo_count, d: fmtDate(j.created_at) })) + "</strong>" +
-        (j.target ? '<small>' + esc(targetLabel(j.target)) + "</small>" : "") +
+        (j.target && j.state !== "applied" ? '<small>' + esc(targetLabel(j.target)) + "</small>" : "") +
         '<span class="library-scan-job-state">' + (isActive(j) ? '<span class="library-scan-spinner is-small" aria-hidden="true"></span>' : "") + esc(stateLabel(j)) + "</span>" +
         (isActive(j) ? '<span class="library-scan-bar"><span style="width:' + pct + '%"></span></span>' : "") +
         "</div><div class=\"library-scan-job-actions\">" + actions + "</div></li>";
@@ -172,6 +199,12 @@
     if (b.hasAttribute("data-review")) openJob(b.getAttribute("data-review"));
     if (b.hasAttribute("data-retry")) jobAction(b.getAttribute("data-retry"), "retry");
     if (b.hasAttribute("data-dismiss")) jobAction(b.getAttribute("data-dismiss"), "dismiss");
+    if (b.hasAttribute("data-continue")) {
+      if (job) closeReview();
+      uploadPreset = { furniture_id: +b.getAttribute("data-continue"), auto: true };
+      renderUploadTarget();
+      stepUpload.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   });
 
   function jobAction(id, action) {
@@ -227,19 +260,29 @@
     analyzeBtn.disabled = photos.length === 0;
   }
 
+  // Destination chosen before taking the photos: a new bookcase, or the rest of an existing one.
   function renderUploadTarget() {
+    if (uploadPreset && !furnitureById(uploadPreset.furniture_id)) uploadPreset = null;
+    uploadDestWrap.hidden = !FURNITURE.length;
+    uploadDest.innerHTML =
+      '<option value="">' + esc(t("upload_dest_new")) + "</option>" +
+      FURNITURE.map(function (f) {
+        return '<option value="' + f.id + '">' + esc(t("upload_dest_existing", { f: f.name })) + "</option>";
+      }).join("");
+    uploadDest.value = uploadPreset ? String(uploadPreset.furniture_id) : "";
     if (!uploadPreset) {
       uploadTarget.hidden = true;
       return;
     }
     uploadTarget.hidden = false;
-    uploadTarget.innerHTML =
-      "<span>" + esc(t("upload_target", { t: targetLabel(uploadPreset) })) + '</span><button type="button" aria-label="' + esc(t("dismiss")) + '">✕</button>';
-    uploadTarget.querySelector("button").addEventListener("click", function () {
-      uploadPreset = null;
-      renderUploadTarget();
-    });
+    uploadTarget.innerHTML = "<span>" + esc(t("upload_target", { t: targetLabel(uploadPreset) })) + "</span>";
   }
+
+  uploadDest.addEventListener("change", function () {
+    var id = +uploadDest.value;
+    uploadPreset = id ? { furniture_id: id, auto: true } : null;
+    renderUploadTarget();
+  });
 
   fileInput.addEventListener("change", function () {
     Array.prototype.slice.call(fileInput.files || []).forEach(function (f) {
@@ -354,6 +397,7 @@
           fd.append("furniture_id", uploadPreset.furniture_id);
           fd.append("row", uploadPreset.row || "");
           fd.append("case", uploadPreset.case || "");
+          if (uploadPreset.auto) fd.append("auto", "1");
         }
         return fetch("/api/library/scan", { method: "POST", headers: HDR, body: fd });
       })
@@ -596,7 +640,18 @@
     var rows = result.rows.length;
     var cases = 0;
     result.rows.forEach(function (r) { cases = Math.max(cases, r.cases.length); });
-    destHint.textContent = t("dest_hint", { r: rows, c: cases, s: dest.row || t("dest_new_row_short"), k: dest.case });
+    var n = nextSpot(furnitureById(dest.furniture_id));
+    var atNext = n.row === dest.row && n.case === dest.case;
+    destHint.textContent =
+      t("dest_hint", { r: rows, c: cases, s: dest.row || t("dest_new_row_short"), k: dest.case }) +
+      (atNext ? " " + t("dest_is_next") : "");
+    destNextBtn.hidden = atNext;
+  }
+
+  function setDestPosition(pos) {
+    rowSelect.value = pos.row || "";
+    if (rowSelect.value !== (pos.row || "")) rowSelect.value = "";
+    caseInput.value = pos.case || 1;
   }
 
   function syncDest() {
@@ -620,12 +675,10 @@
     if (tg) {
       furnSelect.value = String(tg.furniture_id);
       fillRows();
-      rowSelect.value = tg.row || "";
-      if (rowSelect.value !== (tg.row || "")) rowSelect.value = "";
-      caseInput.value = tg.case || 1;
+      setDestPosition(tg.auto ? nextSpot(furnitureById(tg.furniture_id)) : tg);
     } else {
       fillRows();
-      caseInput.value = 1;
+      setDestPosition(nextSpot(furnitureById(+furnSelect.value)));
     }
     stepReview.querySelector('input[name="scan-dest"][value="' + (tg ? "existing" : "new") + '"]').checked = true;
     syncDest();
@@ -636,6 +689,11 @@
   });
   furnSelect.addEventListener("change", function () {
     fillRows();
+    setDestPosition(nextSpot(furnitureById(+furnSelect.value)));
+    syncDest();
+  });
+  destNextBtn.addEventListener("click", function () {
+    setDestPosition(nextSpot(furnitureById(+furnSelect.value)));
     syncDest();
   });
   rowSelect.addEventListener("change", syncDest);
