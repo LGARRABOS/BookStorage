@@ -399,7 +399,8 @@ func (a *App) HandleAPILibraryScan(w http.ResponseWriter, r *http.Request) {
 	if fid := atoiDefault(r.FormValue("furniture_id"), 0); fid > 0 {
 		var owner int
 		if a.DB.QueryRow(`SELECT user_id FROM library_furniture WHERE id = ?`, fid).Scan(&owner) == nil && owner == userID {
-			t := scanApplyTarget{FurnitureID: int64(fid), Row: strings.ToUpper(strings.TrimSpace(r.FormValue("row"))), Case: atoiDefault(r.FormValue("case"), 0)}
+			t := scanApplyTarget{FurnitureID: int64(fid), Row: strings.ToUpper(strings.TrimSpace(r.FormValue("row"))), Case: atoiDefault(r.FormValue("case"), 0),
+				Auto: r.FormValue("auto") == "1"}
 			b, _ := json.Marshal(t)
 			targetArg = string(b)
 		}

@@ -550,6 +550,9 @@ type scanFurnitureOption struct {
 type scanShelfOptionJS struct {
 	Label     string `json:"label"`
 	CaseCount int    `json:"case_count"`
+	// UsedCases is the last cubby holding at least one volume (0 = empty shelf): the scan page
+	// uses it to propose the spot right after what is already shelved ("continue this bookcase").
+	UsedCases int `json:"used_cases"`
 }
 
 func (a *App) scanFurnitureOptions(userID int) []scanFurnitureOption {
@@ -567,13 +570,15 @@ func (a *App) scanFurnitureOptions(userID int) []scanFurnitureOption {
 	}
 	_ = rows.Close()
 	for i := range out {
-		srows, err := a.DB.Query(`SELECT label, case_count FROM library_shelves WHERE furniture_id = ? ORDER BY sort_order, id`, out[i].ID)
+		srows, err := a.DB.Query(`SELECT s.label, s.case_count,
+			COALESCE((SELECT MAX(p.case_num) FROM library_placements p WHERE p.shelf_id = s.id), 0)
+			FROM library_shelves s WHERE s.furniture_id = ? ORDER BY s.sort_order, s.id`, out[i].ID)
 		if err != nil {
 			continue
 		}
 		for srows.Next() {
 			var sh scanShelfOptionJS
-			if srows.Scan(&sh.Label, &sh.CaseCount) == nil {
+			if srows.Scan(&sh.Label, &sh.CaseCount, &sh.UsedCases) == nil {
 				out[i].Shelves = append(out[i].Shelves, sh)
 			}
 		}
@@ -608,6 +613,8 @@ func (a *App) HandleLibraryScan(w http.ResponseWriter, r *http.Request) {
 		"row":          strings.ToUpper(strings.TrimSpace(q.Get("row"))),
 		"case":         atoiDefault(q.Get("case"), 0),
 		"job":          strings.TrimSpace(q.Get("job")),
+		// No shelf / cubby given: the photos continue the bookcase after what is already shelved.
+		"auto": !q.Has("row") && !q.Has("case"),
 	}
 	a.renderTemplate(w, r, "library_scan", a.mergeData(r, map[string]any{
 		"ScanI18n":          scanI18n,
@@ -642,6 +649,9 @@ type scanApplyTarget struct {
 	FurnitureID int64  `json:"furniture_id"`
 	Row         string `json:"row"`  // shelf label where the first scanned row goes
 	Case        int    `json:"case"` // cubby where the first scanned cubby goes (1-based)
+	// Auto: chosen before the photos as "continue this bookcase"; the review page then proposes
+	// the spot right after what is shelved at that time (several scans of one bookcase in a row).
+	Auto bool `json:"auto,omitempty"`
 }
 
 type scanApplyRequest struct {
