@@ -165,6 +165,55 @@ func titleSimilarity(a, b string) float64 {
 	return max(lev, jac)
 }
 
+// scanEditionWords are extra words that do not make another series ("One Piece Edition
+// originale" is still One Piece), unlike "Sword Art Online Progressive" next to "Sword Art Online".
+var scanEditionWords = map[string]bool{
+	"edition": true, "editions": true, "perfect": true, "deluxe": true, "integrale": true, "collector": true,
+	"kanzenban": true, "ultimate": true, "double": true, "omnibus": true, "nouvelle": true, "new": true,
+	"original": true, "originale": true, "couleur": true, "couleurs": true, "color": true, "colour": true,
+	"coffret": true, "tome": true, "tomes": true, "vol": true, "volume": true, "volumes": true, "t": true,
+	"le": true, "la": true, "les": true, "l": true, "the": true, "of": true, "de": true, "du": true,
+	"des": true, "et": true, "and": true, "a": true, "manga": true, "roman": true, "novel": true,
+}
+
+// seriesSimilarity compares a series read on a photo with a stored / catalogue series.
+// Unlike titleSimilarity, a title that only shares its beginning with a longer one is not the
+// same series when the extra words are distinctive (spin-off, sequel: "Progressive", "Shippuden").
+// readMayHaveExtras: the read text can legitimately be longer (raw spine text with a volume
+// title), so only extra words on the stored side count then.
+func seriesSimilarity(read, stored string, readMayHaveExtras bool) float64 {
+	sim := titleSimilarity(read, stored)
+	if read == "" || stored == "" || read == stored {
+		return sim
+	}
+	extras := func(long, short string) bool {
+		have := map[string]bool{}
+		for _, w := range strings.Fields(short) {
+			have[w] = true
+		}
+		for _, w := range strings.Fields(long) {
+			if have[w] || scanEditionWords[w] {
+				continue
+			}
+			if _, err := strconv.Atoi(w); err == nil {
+				continue
+			}
+			return true
+		}
+		return false
+	}
+	contained := func(long, short string) bool {
+		return len(short) >= 4 && (strings.HasPrefix(long, short+" ") || strings.Contains(long, " "+short+" ") || strings.HasSuffix(long, " "+short))
+	}
+	switch {
+	case contained(stored, read) && extras(stored, read):
+		return min(sim, 0.6)
+	case !readMayHaveExtras && contained(read, stored) && extras(read, stored):
+		return min(sim, 0.6)
+	}
+	return sim
+}
+
 type scanCandidate struct {
 	Kind       string
 	WorkID     int
@@ -444,9 +493,13 @@ func matchScan(scan *vision.ShelfScan, cands []scanCandidate) scanResult {
 				// 2. The series (identified title, or raw spine text) against the collection.
 				best, bestSim := seriesInfo{}, 0.0
 				for _, s := range series {
-					sim := titleSimilarity(norm, s.norm)
+					sim := seriesSimilarity(norm, s.norm, false)
 					if spine != "" && spine != norm {
-						sim = max(sim, titleSimilarity(spine, s.norm))
+						// The raw spine text only overrides the identified series when it names
+						// the stored one almost exactly (it may carry a volume title).
+						if sp := seriesSimilarity(spine, s.norm, true); norm == "" || sp >= 0.95 {
+							sim = max(sim, sp)
+						}
 					}
 					if sim > bestSim {
 						best, bestSim = s, sim
@@ -997,7 +1050,7 @@ func rematchScanAdds(res *scanResult, cands []scanCandidate) {
 					if c.Kind != b.Add.Kind || c.Tome != b.Add.Volume {
 						continue
 					}
-					if titleSimilarity(norm, c.SeriesNorm) < scanSeriesMinSim && titleSimilarity(norm, normalizeScanTitle(c.Title)) < scanSeriesMinSim {
+					if seriesSimilarity(norm, c.SeriesNorm, false) < scanSeriesMinSim && seriesSimilarity(norm, normalizeScanTitle(c.Title), false) < scanSeriesMinSim {
 						continue
 					}
 					key := c.Kind + "|" + strconv.Itoa(c.WorkID)

@@ -522,3 +522,47 @@ func TestResolveScanAIErrorShown(t *testing.T) {
 		t.Fatalf("stats=%+v warnings=%v", res.Stats, res.Warnings)
 	}
 }
+
+func TestSeriesSimilarityDistinctSeries(t *testing.T) {
+	n := normalizeScanTitle
+	cases := []struct {
+		read, stored string
+		extras       bool
+		same         bool
+	}{
+		{"Sword Art Online", "Sword Art Online Progressive", false, false}, // novels vs the manga spin-off
+		{"Sword Art Online Progressive", "Sword Art Online", false, false},
+		{"Sword Art Online Aincrad 1", "Sword Art Online", true, true}, // raw spine with a volume title
+		{"Sword Art Online Aincrad 1", "Sword Art Online Progressive", true, false},
+		{"One Piece", "One Piece Édition originale", false, true}, // edition words only
+		{"One Piec", "One Piece", false, true},
+		{"Naruto", "Naruto", false, true},
+	}
+	for _, c := range cases {
+		got := seriesSimilarity(n(c.read), n(c.stored), c.extras) >= scanSeriesMinSim
+		if got != c.same {
+			t.Errorf("%q vs %q: same=%v want %v", c.read, c.stored, got, c.same)
+		}
+	}
+
+	// In a scan: SAO novels are not merged into the SAO Progressive manga already owned.
+	cands := []scanCandidate{
+		{Kind: libraryMediaManga, WorkID: 1, Series: "Sword Art Online Progressive", Title: "Sword Art Online Progressive", Tome: 1, Type: "Manga", PlacedAt: "Billy · B1-15"},
+		{Kind: libraryMediaManga, WorkID: 2, Series: "Sword Art Online Progressive", Title: "Sword Art Online Progressive", Tome: 2, Type: "Manga", PlacedAt: "Billy · B1-16"},
+	}
+	for i := range cands {
+		cands[i].SeriesNorm = normalizeScanTitle(cands[i].Series)
+	}
+	res := matchScan(&vision.ShelfScan{Rows: []vision.Row{{Cases: []vision.Case{{Books: []vision.Book{
+		{Title: "Sword Art Online", SpineText: "Sword Art Online Aincrad 1", Volume: 1, Kind: vision.KindManga},
+		{Title: "Sword Art Online", SpineText: "Sword Art Online Fairy Dance 2", Volume: 2, Kind: vision.KindManga},
+		{Title: "Sword Art Online Progressive", Volume: 1, Kind: vision.KindManga},
+	}}}}}}, cands)
+	books := res.Rows[0].Cases[0].Books
+	if books[0].Status == scanStatusMatched || books[1].Status == scanStatusMatched {
+		t.Fatalf("novels merged into the manga: %+v", books[:2])
+	}
+	if books[2].Status != scanStatusMatched || books[2].Match.WorkID != 1 {
+		t.Fatalf("the manga itself should still match: %+v", books[2])
+	}
+}
