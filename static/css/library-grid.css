@@ -2229,3 +2229,105 @@ body.library-iso-body #library-arrange-toggle.is-active {
   outline-offset: -2px;
   cursor: default;
 }
+
+/* ---------- Photo scan: destination before upload ---------- */
+.library-scan-upload-dest {
+  margin: 0 0 0.75rem;
+}
+.library-scan-upload-dest label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--lib-muted);
+  font-size: 0.85rem;
+}
+.library-scan-upload-dest select {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #64748b;
+  background: #0b1220;
+  color: #f8fafc;
+}
+
+/* ---------- Photo scan on the phone (where it is used the most) ---------- */
+body.library-iso-body .page-body.mobile-page:has(.library-scan-page) {
+  /* the mobile top bar is sticky (in the flow): no room to keep for it; the bottom nav is fixed */
+  padding-top: 0.75rem;
+  padding-bottom: calc(var(--mobile-bottom-nav-height, 62px) + env(safe-area-inset-bottom, 0px) + 2rem);
+}
+.page-body.mobile-page .library-scan-page {
+  gap: 0.75rem;
+}
+.page-body.mobile-page .library-scan-head {
+  order: -3;
+}
+.page-body.mobile-page .library-scan-head p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.page-body.mobile-page #scan-error,
+.page-body.mobile-page .library-scan-flash {
+  order: -2;
+}
+/* Taking the photos comes first, the list of scans below. */
+.page-body.mobile-page .library-scan-upload {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+}
+.page-body.mobile-page .library-scan-actions {
+  order: 1;
+  margin-top: 0.75rem;
+}
+.page-body.mobile-page .library-scan-tips {
+  order: 2;
+  font-size: 0.82rem;
+}
+.page-body.mobile-page .library-scan-actions .btn,
+.page-body.mobile-page .library-scan-panel-foot .btn {
+  width: 100%;
+  flex: 1 1 100%;
+}
+.page-body.mobile-page .library-scan-drop {
+  padding: 1.4rem 1rem;
+}
+/* While reviewing, the scans list only pushes the review down ("Back to my scans" returns to it). */
+.page-body.mobile-page .library-scan-jobs.is-compact {
+  display: none;
+}
+/* Scan cards: text on the full width, buttons on their own line. */
+.page-body.mobile-page .library-scan-job {
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.page-body.mobile-page .library-scan-job-main {
+  flex: 1 1 100%;
+}
+.page-body.mobile-page .library-scan-job-actions {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}
+.page-body.mobile-page .library-scan-job-actions .btn {
+  flex: 1;
+}
+.page-body.mobile-page .library-scan-review-main .library-iso-stage-wrap,
+.page-body.mobile-page .library-scan-review-main .library-iso-stage {
+  min-height: 0;
+}
+.page-body.mobile-page .library-scan-review-main .library-iso-stage.library-3d-host {
+  height: clamp(240px, 36vh, 360px);
+}
+.page-body.mobile-page .library-scan-panel {
+  padding: 0.9rem;
+}
+.page-body.mobile-page .library-scan-dest .library-scan-fields {
+  padding-left: 0;
+}
+.page-body.mobile-page .library-scan-panel-foot {
+  flex-direction: column-reverse;
+}
+/* 16px avoids the automatic zoom of iOS when a field gets the focus. */
+.page-body.mobile-page .library-scan-page input,
+.page-body.mobile-page .library-scan-page select {
+  font-size: 16px;
+}
