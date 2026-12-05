@@ -148,6 +148,7 @@ var postgresSchemaStatements = []string{
 		case_count INTEGER NOT NULL DEFAULT 1,
 		books_per_case INTEGER NOT NULL DEFAULT 8,
 		sort_order INTEGER NOT NULL DEFAULT 0,
+		layout TEXT,
 		UNIQUE (furniture_id, label)
 	)`,
 	`CREATE TABLE IF NOT EXISTS library_placements (
@@ -474,6 +475,7 @@ func ensurePostgresExtraColumns(c *Conn) error {
 	}
 	return ensureColumnsPostgres(c, "library_shelves", map[string]string{
 		"books_per_case": "INTEGER NOT NULL DEFAULT 8",
+		"layout":         "TEXT",
 	})
 }
 

@@ -213,7 +213,7 @@
   var VIEW3D_KEY = "library-3d-view-" + furnitureId;
 
   function init3d() {
-    return import("/static/js/library-scene.js?v=1")
+    return import("/static/js/library-scene.js?v=2")
       .then(function (mod) {
         scene3d = mod.createLibraryScene(stage, {
           interactive: true,

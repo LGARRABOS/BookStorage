@@ -252,6 +252,14 @@ func (a *App) HandleLibraryFurnitureEdit(w http.ResponseWriter, r *http.Request)
 					shelfID, cases, userID,
 				)
 			}
+		case "save_layout":
+			err = a.saveFurnitureLayout(furnitureID, r.FormValue("layout"))
+			if err != nil && strings.EqualFold(r.Header.Get("X-Requested-With"), "XMLHttpRequest") {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+		case "reset_layout":
+			_, err = a.DB.Exec(`UPDATE library_shelves SET layout = NULL WHERE furniture_id = ?`, furnitureID)
 		case "delete_shelf":
 			shelfID := atoiDefault(r.FormValue("shelf_id"), 0)
 			_, err = a.DB.Exec(

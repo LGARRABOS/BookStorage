@@ -50,7 +50,7 @@ var sqliteToPostgresCopyTables = []sqliteCopySpec{
 		"id", "user_id", "name", "room_label", "sort_order", "created_at", "updated_at",
 	}},
 	{table: "library_shelves", cols: []string{
-		"id", "furniture_id", "label", "case_count", "books_per_case", "sort_order",
+		"id", "furniture_id", "label", "case_count", "books_per_case", "sort_order", "layout",
 	}},
 	{table: "library_placements", cols: []string{
 		"id", "user_id", "shelf_id", "case_num", "position", "media_kind", "work_id", "volume", "created_at", "updated_at",

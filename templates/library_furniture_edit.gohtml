@@ -9,7 +9,7 @@
     <title>{{ if .IsNew }}{{ t .T "library.furniture.new" }}{{ else }}{{ t .T "library.furniture.edit" }}{{ end }} - BookStorage</title>
     <link rel="stylesheet" href="/static/css/base.css">
     <link rel="stylesheet" href="/static/css/mobile.css">
-    <link rel="stylesheet" href="/static/css/library-grid.css?v=16">
+    <link rel="stylesheet" href="/static/css/library-grid.css?v=17">
     <script src="/static/js/appearance-init.js"></script>
 </head>
 <body class="library-iso-body{{ if .IsMobileView }} mobile-app-body{{ end }}">
@@ -48,7 +48,10 @@
              data-i18n-saved="{{ t .T "library.edit.saved" }}"
              data-i18n-cases="{{ t .T "library.shelves.cases" }}"
              data-i18n-books="{{ t .T "library.shelves.books_per_case" }}"
-             data-i18n-delete-confirm="{{ t .T "library.shelves.delete_confirm" }}">
+             data-i18n-delete-confirm="{{ t .T "library.shelves.delete_confirm" }}"
+             data-i18n-reset-confirm="{{ t .T "library.arrange.reset_confirm" }}"
+             data-i18n-sel-case="{{ t .T "library.arrange.case" }}"
+             data-i18n-sel-shelf="{{ t .T "library.arrange.shelf" }}">
 
             <aside class="library-edit-controls">
                 <div class="form-header">
@@ -103,6 +106,19 @@
                 <header class="library-edit-preview-head">
                     <h2>{{ t .T "library.edit.preview" }}</h2>
                     <p>{{ t .T "library.edit.preview_hint" }}</p>
+                    <div class="library-arrange-bar" id="library-arrange-bar" hidden>
+                        <button type="button" class="btn btn-secondary btn-sm" id="library-arrange-toggle" aria-pressed="false">✥ {{ t .T "library.arrange.toggle" }}</button>
+                        <div class="library-arrange-tools" id="library-arrange-tools" hidden>
+                            <div class="library-arrange-seg" role="group" aria-label="{{ t .T "library.arrange.move" }}">
+                                <span>{{ t .T "library.arrange.move" }}</span>
+                                <button type="button" class="is-active" data-arrange-target="case" aria-pressed="true">{{ t .T "library.arrange.case" }}</button>
+                                <button type="button" data-arrange-target="shelf" aria-pressed="false">{{ t .T "library.arrange.shelf" }}</button>
+                            </div>
+                            <span class="library-arrange-selection" id="library-arrange-selection" aria-live="polite"></span>
+                            <button type="button" class="btn btn-secondary btn-sm" id="library-arrange-reset">{{ t .T "library.arrange.reset" }}</button>
+                            <p class="library-arrange-hint">{{ t .T "library.arrange.hint" }}</p>
+                        </div>
+                    </div>
                 </header>
                 <div class="library-iso-stage-wrap library-edit-stage-wrap">
                     <div class="library-iso-stage" id="library-edit-stage"></div>
@@ -120,7 +136,7 @@
     <script src="/static/js/appearance.js"></script>
     {{ end }}
     {{ if not .IsNew }}
-    <script src="/static/js/library-edit.js?v=7"></script>
+    <script src="/static/js/library-edit.js?v=8"></script>
     <script nonce="{{ .CSPNonce }}">
     (function () {
         var form = document.getElementById('library-delete-furniture-form');

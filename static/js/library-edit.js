@@ -19,6 +19,10 @@
     books: root.getAttribute("data-i18n-books") || "Books / slot",
     deleteConfirm:
       root.getAttribute("data-i18n-delete-confirm") || "Delete this shelf?",
+    resetConfirm:
+      root.getAttribute("data-i18n-reset-confirm") || "Reset the layout?",
+    selCase: root.getAttribute("data-i18n-sel-case") || "Slot",
+    selShelf: root.getAttribute("data-i18n-sel-shelf") || "Shelf",
   };
 
   var shelves = [];
@@ -49,6 +53,7 @@
         s.books_per_case || s.BooksPerCase || 8
       ),
       sort_order: s.sort_order || s.SortOrder || 0,
+      layout: s.layout || s.Layout || null,
     };
   }
 
@@ -369,14 +374,112 @@
 
   if (addBtn) addBtn.addEventListener("click", addShelf);
 
+  /* ---------- arrange mode: drag rows and cubbies onto the real furniture ---------- */
+
+  var arrangeBar = document.getElementById("library-arrange-bar");
+  var arrangeToggle = document.getElementById("library-arrange-toggle");
+  var arrangeTools = document.getElementById("library-arrange-tools");
+  var arrangeSel = document.getElementById("library-arrange-selection");
+  var arrangeReset = document.getElementById("library-arrange-reset");
+  var arrangeTargets = arrangeBar ? arrangeBar.querySelectorAll("[data-arrange-target]") : [];
+  var layoutTimer = null;
+
+  function postEdit(params) {
+    var body = new URLSearchParams();
+    Object.keys(params).forEach(function (k) {
+      body.set(k, params[k]);
+    });
+    return fetch("/library/furniture/" + encodeURIComponent(furnitureId) + "/edit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: body.toString(),
+      redirect: "manual",
+    }).then(function (r) {
+      setStatus(r && r.ok ? i18n.saved : "Error");
+      return r;
+    }).catch(function () {
+      setStatus("Error");
+    });
+  }
+
+  function saveLayout(map) {
+    clearTimeout(layoutTimer);
+    layoutTimer = setTimeout(function () {
+      postEdit({ action: "save_layout", layout: JSON.stringify(map) });
+    }, 250);
+  }
+
+  function setArrangeTarget(t) {
+    Array.prototype.forEach.call(arrangeTargets, function (b) {
+      var on = b.getAttribute("data-arrange-target") === t;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (scene3d) scene3d.setArrangeTarget(t);
+  }
+
+  function setArrange(on) {
+    if (!arrangeToggle) return;
+    arrangeToggle.classList.toggle("is-active", on);
+    arrangeToggle.setAttribute("aria-pressed", on ? "true" : "false");
+    if (arrangeTools) arrangeTools.hidden = !on;
+    if (stage) stage.classList.toggle("is-arranging", on);
+    if (arrangeSel) arrangeSel.textContent = "";
+    if (scene3d) scene3d.setArrange(on);
+  }
+
+  function onSelect(sel) {
+    if (!arrangeSel) return;
+    if (!sel) {
+      arrangeSel.textContent = "";
+      return;
+    }
+    arrangeSel.textContent = sel.caseNum
+      ? i18n.selCase + " " + caseCode(sel.label, sel.caseNum)
+      : i18n.selShelf + " " + String(sel.label || "?").charAt(0).toUpperCase();
+  }
+
+  if (arrangeToggle) {
+    arrangeToggle.addEventListener("click", function () {
+      setArrange(arrangeToggle.getAttribute("aria-pressed") !== "true");
+    });
+  }
+  Array.prototype.forEach.call(arrangeTargets, function (b) {
+    b.addEventListener("click", function () {
+      setArrangeTarget(b.getAttribute("data-arrange-target"));
+    });
+  });
+  if (arrangeReset) {
+    arrangeReset.addEventListener("click", function () {
+      if (!confirm(i18n.resetConfirm)) return;
+      postEdit({ action: "reset_layout" }).then(function (r) {
+        if (!r || !r.ok) return;
+        shelves = shelves.map(function (s) {
+          return Object.assign({}, s, { layout: null });
+        });
+        renderPreview();
+        if (scene3d) scene3d.setArrange(true);
+      });
+    });
+  }
+
   renderShelfList();
 
   // Upgrade the preview to the WebGL bookcase when available.
   if (stage) {
-    import("/static/js/library-scene.js?v=1")
+    import("/static/js/library-scene.js?v=2")
       .then(function (mod) {
-        scene3d = mod.createLibraryScene(stage, { interactive: false });
+        scene3d = mod.createLibraryScene(stage, {
+          interactive: false,
+          editable: true,
+          onLayoutChange: saveLayout,
+          onSelect: onSelect,
+        });
         renderPreview();
+        if (arrangeBar) arrangeBar.hidden = false;
       })
       .catch(function (err) {
         if (window.console) console.warn("[library] 3D preview unavailable:", err);

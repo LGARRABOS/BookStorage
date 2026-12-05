@@ -2147,3 +2147,76 @@ body.library-iso-body .library-scan-page h1 {
 .library-unassigned-bar .btn-danger.is-armed {
   box-shadow: 0 0 0 3px var(--danger-soft);
 }
+
+/* ---------- editor: arrange mode (drag shelves and slots) ---------- */
+
+.library-arrange-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 0.85rem;
+}
+
+.library-arrange-bar > .btn {
+  align-self: flex-start;
+}
+
+#library-arrange-toggle.is-active {
+  background: var(--lib-accent, #6366f1);
+  border-color: var(--lib-accent, #6366f1);
+  color: #fff;
+}
+
+.library-arrange-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.library-arrange-tools[hidden] {
+  display: none;
+}
+
+.library-arrange-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--lib-muted, #94a3b8);
+}
+
+.library-arrange-seg button {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: transparent;
+  color: inherit;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.library-arrange-seg button.is-active {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(165, 180, 252, 0.8);
+  color: #e0e7ff;
+}
+
+.library-arrange-selection {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #c7d2fe;
+  min-width: 4rem;
+}
+
+.library-arrange-hint {
+  flex-basis: 100%;
+  margin: 0 !important;
+  font-size: 0.8rem !important;
+}
+
+.library-3d-host.is-arranging {
+  outline: 2px dashed rgba(165, 180, 252, 0.45);
+  outline-offset: -2px;
+  cursor: default;
+}

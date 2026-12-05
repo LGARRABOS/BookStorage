@@ -143,6 +143,7 @@ func EnsureSchema(c *Conn, s *config.Settings) error {
 	}
 	if err := ensureColumnsSQLite(db, "library_shelves", map[string]string{
 		"books_per_case": "INTEGER NOT NULL DEFAULT 8",
+		"layout":         "TEXT",
 	}); err != nil {
 		return err
 	}

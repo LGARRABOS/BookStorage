@@ -265,6 +265,40 @@ function makeRowBadgeCanvas(text) {
 
 /* ---------- layout ---------- */
 
+// A shelf may carry a `layout` set in the editor ({y, h, cases: [{x, w}]}, cm) so the
+// drawing matches the real piece of furniture; otherwise rows are stacked evenly.
+function validLayout(s) {
+  const l = s && s.layout;
+  if (!l || !Array.isArray(l.cases) || !l.cases.length) return null;
+  if (!isFinite(l.y) || !isFinite(l.h) || l.h <= 0) return null;
+  for (const c of l.cases) {
+    if (!c || !isFinite(c.x) || !isFinite(c.w) || c.w <= 0) return null;
+  }
+  return l;
+}
+
+function casesFromLayout(l, cc) {
+  if (l.cases.length === cc) {
+    return l.cases.map(function (c, i) {
+      return { caseNum: i + 1, xLeft: c.x, xRight: c.x + c.w, w: c.w };
+    });
+  }
+  // The cubby count changed since the layout was saved: spread them over the same span.
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  l.cases.forEach(function (c) {
+    x0 = Math.min(x0, c.x);
+    x1 = Math.max(x1, c.x + c.w);
+  });
+  const w = Math.max(4, (x1 - x0 - (cc - 1) * BOARD) / cc);
+  const out = [];
+  for (let c = 1; c <= cc; c++) {
+    const xl = x0 + (c - 1) * (w + BOARD);
+    out.push({ caseNum: c, xLeft: xl, xRight: xl + w, w: w });
+  }
+  return out;
+}
+
 function computeLayout(shelves) {
   const rows = shelves.slice().sort(shelfOrder);
   let innerW = 0;
@@ -274,22 +308,88 @@ function computeLayout(shelves) {
     innerW = Math.max(innerW, cc * need + (cc - 1) * BOARD);
   });
   if (!innerW) innerW = 4 * CUBBY_MIN_W;
-  const W = innerW + 2 * BOARD;
-  const H = PLINTH + rows.length * ROW_H + (rows.length + 1) * BOARD;
+  const defaultH = PLINTH + rows.length * ROW_H + (rows.length + 1) * BOARD;
+
+  // Rows placed by hand; rows without a layout yet (e.g. just added) go on top of them.
+  let custom = false;
+  let stackY = 0;
+  let customMinX = Infinity;
+  let customMaxX = -Infinity;
+  rows.forEach(function (s) {
+    const l = validLayout(s);
+    if (!l) return;
+    custom = true;
+    stackY = Math.max(stackY, l.y + l.h + BOARD);
+    l.cases.forEach(function (c) {
+      customMinX = Math.min(customMinX, c.x);
+      customMaxX = Math.max(customMaxX, c.x + c.w);
+    });
+  });
+  const stackCx = custom ? (customMinX + customMaxX) / 2 : 0;
+
   const out = [];
   rows.forEach(function (s, i) {
     const cc = Math.max(1, s.case_count | 0);
+    const l = validLayout(s);
+    if (l) {
+      out.push({ shelf: s, yBottom: l.y, h: l.h, cases: casesFromLayout(l, cc), custom: true });
+      return;
+    }
     const cubbyW = (innerW - (cc - 1) * BOARD) / cc;
-    // Row 0 is the top row.
-    const yBottom = H - BOARD - (i + 1) * ROW_H - i * BOARD;
+    let yBottom;
+    let x0 = -innerW / 2;
+    if (custom) {
+      yBottom = stackY;
+      stackY += ROW_H + BOARD;
+      x0 += stackCx;
+    } else {
+      // Row 0 is the top row.
+      yBottom = defaultH - BOARD - (i + 1) * ROW_H - i * BOARD;
+    }
     const cases = [];
     for (let c = 1; c <= cc; c++) {
-      const xLeft = -innerW / 2 + (c - 1) * (cubbyW + BOARD);
+      const xLeft = x0 + (c - 1) * (cubbyW + BOARD);
       cases.push({ caseNum: c, xLeft: xLeft, xRight: xLeft + cubbyW, w: cubbyW });
     }
-    out.push({ shelf: s, yBottom: yBottom, cubbyW: cubbyW, cases: cases });
+    out.push({ shelf: s, yBottom: yBottom, h: ROW_H, cases: cases, custom: false });
   });
-  return { W: W, H: H, innerW: innerW, rows: out };
+
+  // Carcass = bounding box of every cubby, standing on the floor.
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let top = PLINTH + BOARD;
+  out.forEach(function (row) {
+    row.cases.forEach(function (c) {
+      minX = Math.min(minX, c.xLeft);
+      maxX = Math.max(maxX, c.xRight);
+    });
+    top = Math.max(top, row.yBottom + row.h);
+  });
+  if (!out.length) {
+    minX = -innerW / 2;
+    maxX = innerW / 2;
+    top = defaultH - BOARD;
+  }
+  minX -= BOARD;
+  maxX += BOARD;
+  const W = maxX - minX;
+  const H = top + BOARD;
+  return { W: W, H: H, innerW: W - 2 * BOARD, minX: minX, maxX: maxX, cx: (minX + maxX) / 2, rows: out };
+}
+
+// Plain-object copy of the current drawing, used as the starting point of a manual layout.
+function layoutSnapshot(row) {
+  return {
+    y: round1(row.yBottom),
+    h: round1(row.h),
+    cases: row.cases.map(function (c) {
+      return { x: round1(c.xLeft), w: round1(c.w) };
+    }),
+  };
+}
+
+function round1(v) {
+  return Math.round(v * 10) / 10;
 }
 
 /* ---------- scene ---------- */
@@ -411,6 +511,7 @@ export function createLibraryScene(container, options) {
   let furniture = null;
   let layout = null;
   let hitBoxes = [];
+  let badges = [];
   let books = [];
   let caseIndex = new Map();
   let active = null;
@@ -421,6 +522,11 @@ export function createLibraryScene(container, options) {
   let fitDistance = 200;
   let disposed = false;
   let firstFit = true;
+  let arrange = false; // editor: drag rows and cubbies to match the real furniture
+  let arrangeTarget = "case"; // "case" | "shelf"
+  let lastShelves = [];
+  let lastPlacements = [];
+  let rebuildPending = false;
 
   function disposeGroup(group) {
     group.traverse(function (o) {
@@ -444,20 +550,22 @@ export function createLibraryScene(container, options) {
     const W = layout.W;
     const H = layout.H;
     const innerW = layout.innerW;
+    const cx0 = layout.cx;
     const group = new THREE.Group();
 
     // Carcass.
-    addBoard(group, BOARD, H, DEPTH, -W / 2 + BOARD / 2, H / 2, 0, true);
-    addBoard(group, BOARD, H, DEPTH, W / 2 - BOARD / 2, H / 2, 0, true);
-    addBoard(group, W, BOARD, DEPTH, 0, H - BOARD / 2, 0, false);
-    const plinth = addBoard(group, innerW, PLINTH, DEPTH - 3, 0, PLINTH / 2, -1.5, false);
+    addBoard(group, BOARD, H, DEPTH, layout.minX + BOARD / 2, H / 2, 0, true);
+    addBoard(group, BOARD, H, DEPTH, layout.maxX - BOARD / 2, H / 2, 0, true);
+    addBoard(group, W, BOARD, DEPTH, cx0, H - BOARD / 2, 0, false);
+    const plinth = addBoard(group, innerW, PLINTH, DEPTH - 3, cx0, PLINTH / 2, -1.5, false);
     plinth.material = backMat;
     const back = new THREE.Mesh(new THREE.BoxGeometry(innerW, H - BOARD - PLINTH, BACK), backMat);
-    back.position.set(0, PLINTH + (H - BOARD - PLINTH) / 2, -DEPTH / 2 + BACK / 2);
+    back.position.set(cx0, PLINTH + (H - BOARD - PLINTH) / 2, -DEPTH / 2 + BACK / 2);
     back.receiveShadow = true;
     group.add(back);
 
     hitBoxes = [];
+    badges = [];
     books = [];
     caseIndex = new Map();
 
@@ -468,15 +576,47 @@ export function createLibraryScene(container, options) {
       byCase.get(k).push(p);
     });
 
-    layout.rows.forEach(function (row, ri) {
+    // A board already drawn at this height (another row's floor or the carcass top)?
+    function boardAt(y, x0, x1, self) {
+      if (Math.abs(H - BOARD / 2 - y) < BOARD) return true;
+      return layout.rows.some(function (r) {
+        if (r === self) return false;
+        const rx0 = r.cases[0].xLeft;
+        const rx1 = r.cases[r.cases.length - 1].xRight;
+        return Math.abs(r.yBottom - BOARD / 2 - y) < BOARD && rx0 <= x0 + BOARD && rx1 >= x1 - BOARD;
+      });
+    }
+
+    layout.rows.forEach(function (row) {
       const yb = row.yBottom;
-      // Bottom board of this row (the top board of the carcass closes row 0).
-      addBoard(group, innerW, BOARD, DEPTH, 0, yb - BOARD / 2, 0, false);
-      // Vertical dividers.
-      for (let c = 1; c < row.cases.length; c++) {
-        const x = row.cases[c - 1].xRight + BOARD / 2;
-        addBoard(group, BOARD, ROW_H, DEPTH - BACK, x, yb + ROW_H / 2, BACK / 2, true);
+      const rh = row.h;
+      let rx0 = Infinity;
+      let rx1 = -Infinity;
+      row.cases.forEach(function (c) {
+        rx0 = Math.min(rx0, c.xLeft);
+        rx1 = Math.max(rx1, c.xRight);
+      });
+      const boardW = rx1 - rx0 + 2 * BOARD - 0.02;
+      const rcx = (rx0 + rx1) / 2;
+      // Bottom board of this row, plus a top board when nothing closes it already.
+      addBoard(group, boardW, BOARD, DEPTH, rcx, yb - BOARD / 2, 0, false);
+      if (!boardAt(yb + rh + BOARD / 2, rx0, rx1, row)) {
+        addBoard(group, boardW, BOARD, DEPTH, rcx, yb + rh + BOARD / 2, 0, false);
       }
+      // Vertical dividers on both sides of every cubby (shared when cubbies touch).
+      const posts = [];
+      row.cases.forEach(function (c) {
+        posts.push(c.xLeft - BOARD / 2, c.xRight + BOARD / 2);
+      });
+      posts.sort(function (a, b) { return a - b; });
+      let last = -Infinity;
+      posts.forEach(function (x) {
+        if (x - last < BOARD * 0.6) return;
+        last = x;
+        if (Math.abs(x - (layout.minX + BOARD / 2)) < BOARD * 0.6) return;
+        if (Math.abs(x - (layout.maxX - BOARD / 2)) < BOARD * 0.6) return;
+        addBoard(group, BOARD, rh, DEPTH - BACK, x, yb + rh / 2, BACK / 2, true);
+      });
 
       // Row badge on the left.
       const badge = new THREE.Sprite(
@@ -489,8 +629,10 @@ export function createLibraryScene(container, options) {
       );
       badge.material.userData.owned = true;
       badge.scale.set(6, 6, 1);
-      badge.position.set(-W / 2 - 5, yb + ROW_H / 2, DEPTH / 2 - 4);
+      badge.position.set(Math.min(rx0, layout.minX) - 5, yb + rh / 2, DEPTH / 2 - 4);
+      badge.userData = { shelfId: row.shelf.id, badge: true };
       group.add(badge);
+      badges.push(badge);
 
       row.cases.forEach(function (cs) {
         const key = row.shelf.id + ":" + cs.caseNum;
@@ -513,9 +655,9 @@ export function createLibraryScene(container, options) {
         group.add(plate);
 
         // Invisible pick volume.
-        const hit = new THREE.Mesh(new THREE.BoxGeometry(cs.w, ROW_H, DEPTH), hitMat);
-        hit.position.set(cx, yb + ROW_H / 2, 0);
-        hit.userData = { shelfId: row.shelf.id, caseNum: cs.caseNum, label: row.shelf.label, key: key };
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(cs.w, rh, DEPTH), hitMat);
+        hit.position.set(cx, yb + rh / 2, 0);
+        hit.userData = { shelfId: row.shelf.id, caseNum: cs.caseNum, label: row.shelf.label, key: key, row: row, cs: cs };
         group.add(hit);
         hitBoxes.push(hit);
         caseIndex.set(key, { row: row, cs: cs, hit: hit, cx: cx });
@@ -530,7 +672,7 @@ export function createLibraryScene(container, options) {
         const dims = items.map(function (p) {
           const base = BOOK_DIMS[p.media_kind] || BOOK_DIMS.manga;
           const sk = hashStr(seriesKey(p.title));
-          const h = Math.min(ROW_H - 1.2, base.h + ((sk % 7) - 3) * 0.35);
+          const h = Math.min(rh - 1.2, base.h + ((sk % 7) - 3) * 0.35);
           const t = base.t * (0.92 + ((hashStr(p.title + "#" + p.volume) % 9) / 50));
           total += t;
           return { h: h, d: base.d, t: t };
@@ -572,7 +714,7 @@ export function createLibraryScene(container, options) {
     const info = caseIndex.get(key);
     if (!info) return null;
     const g = new THREE.Group();
-    const geo = new THREE.BoxGeometry(info.cs.w - 0.2, ROW_H - 0.2, DEPTH - BACK - 0.4);
+    const geo = new THREE.BoxGeometry(Math.max(0.2, info.cs.w - 0.2), Math.max(0.2, info.row.h - 0.2), DEPTH - BACK - 0.4);
     const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat);
     g.add(lines);
     if (withFill) {
@@ -581,7 +723,7 @@ export function createLibraryScene(container, options) {
     } else {
       geo.dispose();
     }
-    g.position.set(info.cx, info.row.yBottom + ROW_H / 2, BACK / 2 + 0.1);
+    g.position.set(info.cx, info.row.yBottom + info.row.h / 2, BACK / 2 + 0.1);
     return g;
   }
 
@@ -621,15 +763,17 @@ export function createLibraryScene(container, options) {
     const distW = W / 2 / (Math.tan(vfov / 2) * aspect);
     fitDistance = Math.max(distH, distW) * 1.1 + DEPTH / 2;
 
-    const target = new THREE.Vector3(0, H / 2, 0);
+    const cx0 = layout.cx;
+    const target = new THREE.Vector3(cx0, H / 2, 0);
     controls.minDistance = Math.max(30, fitDistance * 0.22);
     controls.maxDistance = fitDistance * 2.2;
 
     // Ground and light follow the furniture size.
     const R = Math.max(W, H) * 1.4;
     ground.scale.set(R, R, 1);
-    key.position.set(-W * 0.6, H * 1.25, DEPTH + Math.max(W, H) * 0.9);
-    key.target.position.set(0, H * 0.4, 0);
+    ground.position.x = cx0;
+    key.position.set(cx0 - W * 0.6, H * 1.25, DEPTH + Math.max(W, H) * 0.9);
+    key.target.position.set(cx0, H * 0.4, 0);
     const sc = key.shadow.camera;
     const half = Math.max(W, H) * 0.75;
     sc.left = -half;
@@ -639,11 +783,15 @@ export function createLibraryScene(container, options) {
     sc.near = 1;
     sc.far = Math.max(W, H) * 4 + DEPTH * 4;
     sc.updateProjectionMatrix();
-    fill.position.set(W, H * 0.6, DEPTH * 3);
+    fill.position.set(cx0 + W, H * 0.6, DEPTH * 3);
 
     if (keepView) return;
     const saved = opts.loadView ? opts.loadView() : null;
-    if (saved && saved.p && saved.t) {
+    if (arrange) {
+      // Straight front view: what you drag lines up with the real piece of furniture.
+      camera.position.set(target.x, target.y, target.z + fitDistance);
+      controls.target.copy(target);
+    } else if (saved && saved.p && saved.t) {
       camera.position.set(saved.p[0], saved.p[1], saved.p[2]);
       controls.target.set(saved.t[0], saved.t[1], saved.t[2]);
     } else {
@@ -665,7 +813,7 @@ export function createLibraryScene(container, options) {
     const t = controls.target;
     const mx = layout.W / 2;
     const before = t.clone();
-    t.x = Math.max(-mx, Math.min(mx, t.x));
+    t.x = Math.max(layout.cx - mx, Math.min(layout.cx + mx, t.x));
     t.y = Math.max(0, Math.min(layout.H, t.y));
     t.z = Math.max(-DEPTH / 2, Math.min(DEPTH, t.z));
     if (!before.equals(t)) camera.position.add(t.clone().sub(before));
@@ -706,6 +854,10 @@ export function createLibraryScene(container, options) {
     if (disposed) return;
     requestAnimationFrame(loop);
     controls.update();
+    if (rebuildPending) {
+      rebuildPending = false;
+      update(lastShelves, lastPlacements, active);
+    }
     if (needsRender) {
       needsRender = false;
       renderer.render(scene, camera);
@@ -786,9 +938,240 @@ export function createLibraryScene(container, options) {
     });
   }
 
+
+  /* ---------- arrange mode (editor) ---------- */
+
+  const frontPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -DEPTH / 2);
+  const planePoint = new THREE.Vector3();
+  const SNAP = 0.5;
+  let drag = null;
+  let selection = null; // { shelfId, caseIdx } (caseIdx null = whole shelf)
+
+  function snap(v) {
+    return Math.round(v / SNAP) * SNAP;
+  }
+
+  function pointOnFront(ev) {
+    setNdc(ev);
+    return raycaster.ray.intersectPlane(frontPlane, planePoint) ? planePoint.clone() : null;
+  }
+
+  function rowFor(shelfId) {
+    if (!layout) return null;
+    return layout.rows.find(function (r) { return r.shelf.id === shelfId; }) || null;
+  }
+
+  // Freeze every row where it is drawn now, so moving one row never shifts the others.
+  function materializeAll() {
+    if (!layout) return;
+    layout.rows.forEach(function (r) {
+      if (!r.custom || !validLayout(r.shelf) || r.shelf.layout.cases.length !== r.cases.length) {
+        r.shelf.layout = layoutSnapshot(r);
+      }
+    });
+  }
+
+  function layoutsPayload() {
+    const out = {};
+    lastShelves.forEach(function (s) {
+      out[s.id] = s.layout || null;
+    });
+    return out;
+  }
+
+  function notifyLayout() {
+    if (opts.onLayoutChange) opts.onLayoutChange(layoutsPayload());
+  }
+
+  // What a press at this point would grab: resize handles win over moving.
+  function grabAt(ev) {
+    setNdc(ev);
+    const pt = pointOnFront(ev);
+    if (!pt) return null;
+    const b = raycaster.intersectObjects(badges, false);
+    if (b.length) return { mode: "shelf", shelfId: b[0].object.userData.shelfId, caseIdx: null, pt: pt };
+    const hits = raycaster.intersectObjects(hitBoxes, false);
+    if (!hits.length) return null;
+    const u = hits[0].object.userData;
+    const row = u.row;
+    const cs = u.cs;
+    const caseIdx = row.cases.indexOf(cs);
+    const tol = Math.max(0.8, Math.min(fitDistance * 0.012, cs.w * 0.25, row.h * 0.25));
+    if (pt.y > row.yBottom + row.h - tol) return { mode: "height", shelfId: row.shelf.id, caseIdx: null, pt: pt };
+    if (arrangeTarget === "shelf") return { mode: "shelf", shelfId: row.shelf.id, caseIdx: null, pt: pt };
+    if (pt.x < cs.xLeft + tol) return { mode: "left", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
+    if (pt.x > cs.xRight - tol) return { mode: "right", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
+    return { mode: "case", shelfId: row.shelf.id, caseIdx: caseIdx, pt: pt };
+  }
+
+  const CURSORS = { shelf: "move", case: "move", left: "ew-resize", right: "ew-resize", height: "ns-resize" };
+
+  function applyDrag(dx, dy) {
+    const row = rowFor(drag.shelfId);
+    if (!row) return;
+    const o = drag.orig;
+    const l = JSON.parse(JSON.stringify(o));
+    const minY = PLINTH + BOARD;
+    if (drag.mode === "shelf") {
+      l.y = Math.max(minY, snap(o.y + dy));
+      l.cases.forEach(function (c, i) { c.x = round1(snap(o.cases[i].x + dx)); });
+    } else if (drag.mode === "height") {
+      l.h = Math.max(8, snap(o.h + dy));
+    } else {
+      const c = l.cases[drag.caseIdx];
+      const oc = o.cases[drag.caseIdx];
+      if (drag.mode === "case") {
+        c.x = snap(oc.x + dx);
+      } else if (drag.mode === "left") {
+        const nx = Math.min(snap(oc.x + dx), oc.x + oc.w - 4);
+        c.w = oc.w + (oc.x - nx);
+        c.x = nx;
+      } else if (drag.mode === "right") {
+        c.w = Math.max(4, snap(oc.w + dx));
+      }
+      c.x = round1(c.x);
+      c.w = round1(c.w);
+    }
+    l.y = round1(l.y);
+    l.h = round1(l.h);
+    row.shelf.layout = l;
+    rebuildPending = true;
+  }
+
+  let nudgeTimer = null;
+  // Arrow keys: 1 cm (0.1 cm with Shift), saved shortly after the last press.
+  function nudge(dx, dy) {
+    if (!selection) return;
+    const row = rowFor(selection.shelfId);
+    if (!row) return;
+    materializeAll();
+    const l = JSON.parse(JSON.stringify(row.shelf.layout));
+    if (selection.caseIdx == null) {
+      l.y = Math.max(PLINTH + BOARD, round1(l.y + dy));
+      l.cases.forEach(function (c) { c.x = round1(c.x + dx); });
+    } else if (l.cases[selection.caseIdx]) {
+      l.cases[selection.caseIdx].x = round1(l.cases[selection.caseIdx].x + dx);
+    }
+    row.shelf.layout = l;
+    rebuildPending = true;
+    clearTimeout(nudgeTimer);
+    nudgeTimer = setTimeout(notifyLayout, 400);
+  }
+
+  function selectionFx() {
+    if (!selection) return null;
+    const row = rowFor(selection.shelfId);
+    if (!row) return null;
+    if (selection.caseIdx != null) {
+      const cs = row.cases[selection.caseIdx];
+      return cs ? { shelfId: row.shelf.id, caseNum: cs.caseNum } : null;
+    }
+    return null;
+  }
+
+  if (opts.editable) {
+    const el = renderer.domElement;
+    el.addEventListener("pointerdown", function (ev) {
+      if (!arrange || ev.button !== 0) return;
+      const g = grabAt(ev);
+      if (!g) {
+        selection = null;
+        setActive(null);
+        if (opts.onSelect) opts.onSelect(null);
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      materializeAll();
+      const row = rowFor(g.shelfId);
+      drag = {
+        mode: g.mode,
+        shelfId: g.shelfId,
+        caseIdx: g.caseIdx,
+        start: g.pt,
+        moved: false,
+        orig: JSON.parse(JSON.stringify(row.shelf.layout)),
+      };
+      controls.enabled = false;
+      el.setPointerCapture(ev.pointerId);
+      selection = { shelfId: g.shelfId, caseIdx: g.mode === "shelf" || g.mode === "height" ? null : g.caseIdx };
+      const fx = selectionFx();
+      setActive(fx);
+      if (opts.onSelect) opts.onSelect({ shelfId: g.shelfId, caseNum: fx ? fx.caseNum : null, label: row.shelf.label });
+    }, { capture: true });
+
+    el.addEventListener("pointermove", function (ev) {
+      if (!arrange) return;
+      if (!drag) {
+        if (ev.buttons) return;
+        const g = grabAt(ev);
+        el.style.cursor = g ? CURSORS[g.mode] : "grab";
+        return;
+      }
+      const pt = pointOnFront(ev);
+      if (!pt) return;
+      const dx = pt.x - drag.start.x;
+      const dy = pt.y - drag.start.y;
+      if (!drag.moved && Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) return;
+      drag.moved = true;
+      applyDrag(dx, dy);
+    });
+
+    function endDrag(ev) {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      controls.enabled = true;
+      if (el.hasPointerCapture && el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId);
+      if (moved) notifyLayout();
+    }
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+
+    window.addEventListener("keydown", function (ev) {
+      if (!arrange || !selection) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      const step = ev.shiftKey ? 0.1 : 1;
+      let dx = 0;
+      let dy = 0;
+      if (ev.key === "ArrowLeft") dx = -step;
+      else if (ev.key === "ArrowRight") dx = step;
+      else if (ev.key === "ArrowUp") dy = step;
+      else if (ev.key === "ArrowDown") dy = -step;
+      else return;
+      if (selection.caseIdx != null && dy) return;
+      ev.preventDefault();
+      nudge(dx, dy);
+    });
+  }
+
+  function setArrange(on) {
+    arrange = !!on;
+    controls.enableRotate = !arrange;
+    drag = null;
+    controls.enabled = true;
+    if (!arrange) {
+      selection = null;
+      setActive(null);
+      renderer.domElement.style.cursor = "";
+    }
+    frameScene(false);
+  }
+
+  function setArrangeTarget(t) {
+    arrangeTarget = t === "shelf" ? "shelf" : "case";
+    if (selection) {
+      selection = arrangeTarget === "shelf" ? { shelfId: selection.shelfId, caseIdx: null } : selection;
+      setActive(selectionFx());
+    }
+  }
+
   /* ---------- public API ---------- */
 
   function update(shelves, placements, activeCase) {
+    lastShelves = shelves || [];
+    lastPlacements = placements || [];
     usedKeys = new Set();
     if (furniture) {
       scene.remove(furniture);
@@ -809,7 +1192,7 @@ export function createLibraryScene(container, options) {
     active = activeCase || null;
     const sizeChanged = prevSize !== layout.W + "x" + layout.H;
     // First build, or the structure changed (editor): frame the whole piece again.
-    frameScene(!(firstFit || sizeChanged));
+    frameScene(!(firstFit || (sizeChanged && !arrange)));
     firstFit = false;
     refreshFx();
   }
@@ -851,6 +1234,8 @@ export function createLibraryScene(container, options) {
   return {
     update: update,
     setActive: setActive,
+    setArrange: setArrange,
+    setArrangeTarget: setArrangeTarget,
     colorFor: colorFor,
     zoomIn: function () { dolly(0.82); },
     zoomOut: function () { dolly(1.22); },

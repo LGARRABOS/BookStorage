@@ -81,6 +81,7 @@ func (a *App) HandleAPILibraryFurniture(w http.ResponseWriter, r *http.Request) 
 			"case_count":     s.CaseCount,
 			"books_per_case": s.BooksPerCase,
 			"sort_order":     s.SortOrder,
+			"layout":         s.Layout,
 		})
 	}
 	placeOut := make([]libraryPlacementAPI, 0, len(places))

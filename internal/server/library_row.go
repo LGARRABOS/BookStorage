@@ -85,6 +85,8 @@ type libraryShelfRow struct {
 	CaseCount    int    `json:"case_count"`
 	BooksPerCase int    `json:"books_per_case"`
 	SortOrder    int    `json:"sort_order"`
+	// Layout is the position set in the editor; nil means the default drawing.
+	Layout *libraryShelfLayout `json:"layout"`
 }
 
 type libraryPlacementRow struct {
@@ -168,7 +170,7 @@ func clampLibraryBooksPerCase(n int) int {
 
 func (a *App) listLibraryShelves(furnitureID int) ([]libraryShelfRow, error) {
 	rows, err := a.DB.Query(
-		`SELECT id, furniture_id, label, case_count, COALESCE(books_per_case, 8), sort_order
+		`SELECT id, furniture_id, label, case_count, COALESCE(books_per_case, 8), sort_order, layout
 		 FROM library_shelves WHERE furniture_id = ?
 		 ORDER BY sort_order, label, id`,
 		furnitureID,
@@ -180,10 +182,12 @@ func (a *App) listLibraryShelves(furnitureID int) ([]libraryShelfRow, error) {
 	var out []libraryShelfRow
 	for rows.Next() {
 		var r libraryShelfRow
-		if err := rows.Scan(&r.ID, &r.FurnitureID, &r.Label, &r.CaseCount, &r.BooksPerCase, &r.SortOrder); err != nil {
+		var layout sql.NullString
+		if err := rows.Scan(&r.ID, &r.FurnitureID, &r.Label, &r.CaseCount, &r.BooksPerCase, &r.SortOrder, &layout); err != nil {
 			return nil, err
 		}
 		r.BooksPerCase = clampLibraryBooksPerCase(r.BooksPerCase)
+		r.Layout = parseShelfLayout(layout)
 		out = append(out, r)
 	}
 	return out, rows.Err()
